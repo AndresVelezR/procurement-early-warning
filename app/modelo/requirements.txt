@@ -1,0 +1,4 @@
+-r ../requirements-modelo.txt
+s3fs[boto3]==2024.10.0
+matplotlib==3.9.2
+shap==0.46.0

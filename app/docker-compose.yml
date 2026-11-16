@@ -1,0 +1,51 @@
+# Señal Temprana: base de datos + entrenamiento (se corre una vez) + API + tablero.
+name: senal-temprana
+# Secretos en .env (generado en el servidor, nunca en git). Ver .env.example.
+x-db: &db_url postgresql+psycopg://senal:${POSTGRES_PASSWORD}@db:5432/senal
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: senal
+      POSTGRES_DB: senal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    # Sin "ports": la base solo es accesible desde la red interna de Docker, nunca desde internet.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U senal -d senal"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  entrenamiento:
+    build: {context: ., dockerfile: modelo/Dockerfile}
+    profiles: [entrenamiento]          # no arranca con "up": se corre a propósito con "docker compose run"
+    environment:
+      BUCKET: ${BUCKET}
+      FECHA_CORTE: ${FECHA_CORTE}
+      AWS_DEFAULT_REGION: us-east-2
+      DATABASE_URL: *db_url
+    volumes: [modelos:/modelos]
+    depends_on: {db: {condition: service_healthy}}
+
+  api:
+    build: {context: ., dockerfile: api/Dockerfile}
+    environment:
+      DATABASE_URL: *db_url
+    volumes: [modelos:/modelos:ro]     # solo lectura: la API nunca modifica el modelo
+    ports: ["8000:8000"]
+    depends_on: {db: {condition: service_healthy}}
+    restart: unless-stopped
+
+  tablero:
+    build: {context: ., dockerfile: tablero/Dockerfile}
+    environment:
+      API_URL: http://api:8000
+    ports: ["8501:8501"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  modelos:
