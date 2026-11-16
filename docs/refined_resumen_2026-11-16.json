@@ -6,77 +6,77 @@
   {
    "conjunto": "entrenamiento",
    "censurado": 0,
-   "n": 68469,
-   "tasa_y": 0.1971,
+   "n": 68726,
+   "tasa_y": 0.1999,
    "tasa_adicion": 0.0929,
-   "tasa_prorroga": 0.1138
+   "tasa_prorroga": 0.1168
   },
   {
    "conjunto": "entrenamiento",
    "censurado": 1,
-   "n": 360,
-   "tasa_y": 0.7194,
-   "tasa_adicion": 0.1028,
-   "tasa_prorroga": 0.6889
+   "n": 103,
+   "tasa_y": 0.2039,
+   "tasa_adicion": 0.0971,
+   "tasa_prorroga": 0.1165
   },
   {
    "conjunto": "prueba",
    "censurado": 0,
-   "n": 43175,
-   "tasa_y": 0.2015,
-   "tasa_adicion": 0.0847,
-   "tasa_prorroga": 0.125
+   "n": 43782,
+   "tasa_y": 0.2124,
+   "tasa_adicion": 0.0842,
+   "tasa_prorroga": 0.137
   },
   {
    "conjunto": "prueba",
    "censurado": 1,
-   "n": 904,
-   "tasa_y": 0.8219,
-   "tasa_adicion": 0.0476,
-   "tasa_prorroga": 0.8142
+   "n": 297,
+   "tasa_y": 0.4848,
+   "tasa_adicion": 0.0404,
+   "tasa_prorroga": 0.4512
   },
   {
    "conjunto": "validacion",
    "censurado": 0,
-   "n": 44101,
-   "tasa_y": 0.1975,
-   "tasa_adicion": 0.0873,
-   "tasa_prorroga": 0.12
+   "n": 44417,
+   "tasa_y": 0.2033,
+   "tasa_adicion": 0.0872,
+   "tasa_prorroga": 0.1265
   },
   {
    "conjunto": "validacion",
    "censurado": 1,
-   "n": 493,
-   "tasa_y": 0.8256,
-   "tasa_adicion": 0.1197,
-   "tasa_prorroga": 0.8134
+   "n": 177,
+   "tasa_y": 0.4972,
+   "tasa_adicion": 0.2147,
+   "tasa_prorroga": 0.4124
   }
  ],
  "por_tipo_no_censurado": [
   {
    "tipo_de_contrato": "Suministros",
-   "n": 65582,
-   "tasa_y": 0.175
+   "n": 65726,
+   "tasa_y": 0.1772
   },
   {
    "tipo_de_contrato": "Compraventa",
-   "n": 53560,
-   "tasa_y": 0.1392
+   "n": 53568,
+   "tasa_y": 0.1395
   },
   {
    "tipo_de_contrato": "Obra",
-   "n": 25236,
-   "tasa_y": 0.3167
+   "n": 25735,
+   "tasa_y": 0.3293
   },
   {
    "tipo_de_contrato": "Interventoría",
-   "n": 6224,
-   "tasa_y": 0.4505
+   "n": 6578,
+   "tasa_y": 0.4748
   },
   {
    "tipo_de_contrato": "Consultoría",
-   "n": 5143,
-   "tasa_y": 0.23
+   "n": 5318,
+   "tasa_y": 0.2529
   }
  ],
  "pct_con_proceso": 99.98,

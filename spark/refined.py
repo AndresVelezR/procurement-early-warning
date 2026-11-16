@@ -6,8 +6,8 @@ Zona REFINED: la tabla analítica del modelo. Una fila = un contrato del alcance
 
 Reglas clave:
   * Alcance: 5 tipos de contrato, firmados 2021-2024.
-  * Censura: solo contratos cuya fecha de fin es al menos 90 días anterior a la fecha de corte
-    (si el contrato no ha terminado, todavía no sabemos si se va a desviar).
+  * Censura: solo contratos cuya fecha de fin PACTADA es al menos 90 días anterior a la fecha de
+    corte (si el plazo original no ha vencido, todavía no sabemos si se va a desviar).
   * No se usa valor_del_contrato (se actualiza con las adiciones -> fuga). El valor ex ante sale
     del proceso: precio_base y valor adjudicado.
   * Historial point-in-time del proveedor y de la entidad: solo cuenta lo que ya se sabía ANTES de
@@ -105,8 +105,6 @@ m = (base
      .withColumn("anio_firma", F.year("fecha_de_firma"))
      .withColumn("conjunto", F.when(F.col("anio_firma") <= 2022, "entrenamiento")
                              .when(F.col("anio_firma") == 2023, "validacion").otherwise("prueba"))
-     .withColumn("censurado", (F.col("fecha_de_fin_del_contrato").isNull()
-                               | (F.col("fecha_de_fin_del_contrato") >= F.lit(LIMITE_CENSURA))).cast("int"))
      # --- variables temporales
      .withColumn("mes_firma", F.month("fecha_de_firma"))
      .withColumn("cierre_vigencia", (F.month("fecha_de_firma") >= 11).cast("int"))
@@ -118,6 +116,14 @@ m = (base
      .withColumn("descuento_adjudicacion",
                  F.when(F.col("precio_base") > 0, 1 - F.col("valor_total_adjudicacion") / F.col("precio_base")))
      .withColumn("duracion_pactada_dias", F.col("proc_duracion") * dias_unidad)
+     # Censura con la fecha de fin PACTADA (inicio + duración del proceso), que no cambia con las
+     # prórrogas. La fecha_de_fin_del_contrato publicada sí se corre con cada prórroga, y censurar con
+     # ella excluía justo a los contratos prorrogados (sesgo). Si falta la duración, se usa la publicada.
+     .withColumn("fin_pactado", F.expr(
+         "date_add(coalesce(fecha_de_inicio_del_contrato, fecha_de_firma), cast(duracion_pactada_dias AS INT))"))
+     .withColumn("censurado", F.when(F.col("fin_pactado").isNotNull(), F.col("fin_pactado") >= F.lit(LIMITE_CENSURA))
+                 .otherwise(F.col("fecha_de_fin_del_contrato").isNull()
+                            | (F.col("fecha_de_fin_del_contrato") >= F.lit(LIMITE_CENSURA))).cast("int"))
      # --- competencia
      .withColumn("oferente_unico", (F.col("proveedores_unicos_con") == 1).cast("int"))
      # --- contractuales
@@ -136,7 +142,7 @@ for pre in ("prov", "ent"):
 COLUMNAS = [
     # identificación y partición
     "id_contrato", "proceso_de_compra", "notice_uid", "nombre_entidad", "nit_entidad", "documento_proveedor",
-    "fecha_de_firma", "fecha_de_fin_del_contrato", "anio_firma", "conjunto", "censurado",
+    "fecha_de_firma", "fecha_de_fin_del_contrato", "fin_pactado", "anio_firma", "conjunto", "censurado",
     # etiqueta (y sus componentes, solo para análisis; NO son variables)
     "y", "y_adicion", "y_prorroga",
     # variables categóricas
@@ -166,7 +172,7 @@ resumen = {
         F.count("*").alias("n"), F.round(F.avg("y"), 4).alias("tasa_y")).orderBy(F.desc("n")).collect()],
     "pct_con_proceso": r.agg(F.round(100 * F.avg("tiene_proceso"), 2)).collect()[0][0],
     "nulos_variables_pct": {k: round(100 * v / max(r.count(), 1), 2) for k, v in r.select(
-        [F.sum(F.col(x).isNull().cast("int")).alias(x) for x in COLUMNAS[14:]]).collect()[0].asDict().items()},
+        [F.sum(F.col(x).isNull().cast("int")).alias(x) for x in COLUMNAS[15:]]).collect()[0].asDict().items()},
 }
 texto = json.dumps(resumen, ensure_ascii=False, indent=1, default=str)
 (spark.createDataFrame([(texto,)], ["value"]).coalesce(1).write.mode("overwrite")

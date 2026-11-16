@@ -14,13 +14,13 @@
 
 | Conjunto | Años | Contratos (sin censura) | Tasa de desviación `y` | Adición en valor | Prórroga |
 |---|---|---|---|---|---|
-| Entrenamiento | 2021–2022 | 68.469 | 19,7 % | 9,3 % | 11,4 % |
-| Validación | 2023 | 44.101 | 19,8 % | 8,7 % | 12,0 % |
-| Prueba | 2024 | 43.175 | 20,2 % | 8,5 % | 12,5 % |
-| **Total** | | **155.745** | | | |
+| Entrenamiento | 2021–2022 | 68.726 | 20,0 % | 9,3 % | 11,7 % |
+| Validación | 2023 | 44.417 | 20,3 % | 8,7 % | 12,7 % |
+| Prueba | 2024 | 43.782 | 21,2 % | 8,4 % | 13,7 % |
+| **Total** | | **156.925** | | | |
 
-Censurados (excluidos del modelo): 1.757 (1,1 %). Por tipo: Interventoría 45 %, Obra 32 %, Consultoría 23 %,
-Suministros 17,5 %, Compraventa 14 %.
+Censurados (excluidos del modelo, pero sí se puntúan en el tablero como "vigentes"): 577 (0,4 %).
+Por tipo: Interventoría 47,5 %, Obra 32,9 %, Consultoría 25,3 %, Suministros 17,7 %, Compraventa 14,0 %.
 
 **Línea base:** un auditor que escoge al azar acierta ~20 de cada 100. El modelo debe superar eso en el top-k.
 
@@ -34,14 +34,24 @@ Suministros 17,5 %, Compraventa 14 %.
 | Cruce por `notice_uid` | Por portafolio / por `Procesos.id_contrato` | Portafolio: 1 a muchos (duplica). `id_contrato` de Procesos: solo 9 % de cruce. |
 | Valor ex ante = `precio_base` del proceso | `valor_del_contrato` | `valor_del_contrato` se actualiza con las adiciones: sería fuga (el modelo vería la respuesta). |
 | Historial: solo eventos estrictamente anteriores a la firma | Contar todo el historial | Contar desviaciones posteriores a la firma es ver el futuro (fuga). |
-| Censura por fecha de fin | Por `estado_contrato` | El estado no se actualiza: 22 % de contratos de 2021 siguen "En ejecución". |
+| Censura por fecha de fin **pactada** (inicio + duración del proceso) | Por `estado_contrato` / por la fecha de fin publicada | El estado no se actualiza (22 % de los contratos de 2021 siguen "En ejecución"). La fecha de fin publicada se corre con cada prórroga: censurar con ella excluía justo a los prorrogados (sesgo). |
 
-## Limitación detectada (para declararla)
+## Corrección hecha: censura sin sesgo (evidencia)
 
-Los 1.757 censurados tienen tasas de desviación de 72–83 %, casi todo prórroga. Razón: `fecha_de_fin_del_contrato`
-se actualiza con las prórrogas, así que un contrato prorrogado "termina más tarde" y cae en la censura. Excluirlos
-baja levemente la tasa observada. Mejora posible: censurar con la fecha de fin **pactada** (inicio + duración del
-proceso), que no cambia con las prórrogas.
+Primera versión: censura con `fecha_de_fin_del_contrato`. Resultado: 1.757 censurados con 72–83 % de desviación,
+casi todo prórroga. **Causa:** esa fecha se actualiza con cada prórroga; un contrato prorrogado "termina más tarde"
+y caía en la censura. Excluirlos escondía positivos (sesgo de selección).
+
+Corrección: `fin_pactado = inicio (o firma) + duración pactada del proceso`, que no cambia con las prórrogas.
+
+| | Versión 1 (fin publicado) | Versión 2 (fin pactado) |
+|---|---|---|
+| Censurados | 1.757 | **577** |
+| Tasa `y` de censurados en entrenamiento | ~75 % | **20,4 %** (igual a la de los no censurados: 20,0 %) |
+
+En entrenamiento los censurados ya se parecen al resto: la regla ya no "elige" por el resultado. En validación y
+prueba los censurados aún muestran ~49 %; son pocos (474) y son contratos largos que ya registraron una prórroga
+temprana; se declara como limitación menor.
 
 ## 3 preguntas que te haría el jurado
 
@@ -50,5 +60,6 @@ proceso), que no cambia con las prórrogas.
    el pasado y se prueba con 2024).
 2. **"¿Cómo unieron contratos con procesos?"** → Por el `noticeUID`: relación 1 a 1 en el 99,98 % de los casos. El
    portafolio era 1 a muchos en el 30 % y duplicaba contratos.
-3. **"¿Qué es un contrato censurado?"** → Uno que aún no termina (o terminó hace menos de 90 días): todavía no se
-   sabe si se desviará, así que no puede usarse para entrenar ni evaluar.
+3. **"¿Qué es un contrato censurado?"** → Uno cuyo fin **pactado** es posterior al 18-ago-2026 (corte − 90 días):
+   todavía no se sabe si se desviará, así que no se usa para entrenar ni evaluar. Se usa el fin pactado y no el
+   publicado porque el publicado se mueve con las prórrogas y sesgaba la muestra (pasamos de 1.757 a 577 censurados).
