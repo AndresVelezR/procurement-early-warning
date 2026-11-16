@@ -24,6 +24,7 @@ from pyspark.sql import SparkSession, Window, functions as F
 BUCKET, FECHA = sys.argv[1], sys.argv[2]
 TIPOS = ["Obra", "Interventoría", "Consultoría", "Suministros", "Compraventa"]
 LIMITE_CENSURA = (date.fromisoformat(FECHA) - timedelta(days=90)).isoformat()
+DURACION_MAX = 7300   # 20 años en días
 # Ley de Garantías (Ley 996 de 2005): restricción de contratación directa en los 4 meses previos a
 # elecciones. Aproximación: congreso + presidenciales 2022 (13-nov-2021 a 19-jun-2022) y
 # territoriales 2023 (29-jun-2023 a 29-oct-2023).
@@ -115,15 +116,23 @@ m = (base
      .withColumn("log_precio_base", F.log1p(F.when(F.col("precio_base") > 0, F.col("precio_base"))))
      .withColumn("descuento_adjudicacion",
                  F.when(F.col("precio_base") > 0, 1 - F.col("valor_total_adjudicacion") / F.col("precio_base")))
-     .withColumn("duracion_pactada_dias", F.col("proc_duracion") * dias_unidad)
+     # Duración plausible: (0, 20 años]. Fuera de eso es error de digitación (se encontró una que daba fin en
+     # el año 24608) o 0 ("no reportada", ~14 mil procesos) -> nulo, igual que las fechas imposibles en trusted.
+     .withColumn("duracion_cruda", F.col("proc_duracion") * dias_unidad)
+     .withColumn("duracion_pactada_dias", F.when((F.col("duracion_cruda") > 0) & (F.col("duracion_cruda") <= DURACION_MAX),
+                                                 F.col("duracion_cruda")))
      # Censura con la fecha de fin PACTADA (inicio + duración del proceso), que no cambia con las
      # prórrogas. La fecha_de_fin_del_contrato publicada sí se corre con cada prórroga, y censurar con
-     # ella excluía justo a los contratos prorrogados (sesgo). Si falta la duración, se usa la publicada.
+     # ella excluía justo a los contratos prorrogados (sesgo).
      .withColumn("fin_pactado", F.expr(
          "date_add(coalesce(fecha_de_inicio_del_contrato, fecha_de_firma), cast(duracion_pactada_dias AS INT))"))
-     .withColumn("censurado", F.when(F.col("fin_pactado").isNotNull(), F.col("fin_pactado") >= F.lit(LIMITE_CENSURA))
-                 .otherwise(F.col("fecha_de_fin_del_contrato").isNull()
-                            | (F.col("fecha_de_fin_del_contrato") >= F.lit(LIMITE_CENSURA))).cast("int"))
+     # Respaldo si no hay duración (en SECOP, duración 0 = "no reportada"): fin publicado MENOS los días de
+     # prórroga, que reconstruye el fin original sin el corrimiento que causan las prórrogas.
+     .withColumn("fin_pactado", F.coalesce("fin_pactado", F.expr(
+         "greatest(to_date(fecha_de_firma), date_sub(fecha_de_fin_del_contrato, "
+         "cast(least(greatest(coalesce(dias_adicionados, 0), 0), 36500) AS INT)))")))
+     .withColumn("censurado", (F.col("fin_pactado").isNull()
+                               | (F.col("fin_pactado") >= F.lit(LIMITE_CENSURA))).cast("int"))
      # --- competencia
      .withColumn("oferente_unico", (F.col("proveedores_unicos_con") == 1).cast("int"))
      # --- contractuales
@@ -156,6 +165,7 @@ COLUMNAS = [
     "recursos_pgn", "recursos_sgp", "recursos_regalias", "tiene_proceso",
     "prov_contratos_previos", "prov_desviaciones_previas", "ent_contratos_previos", "ent_desviaciones_previas",
 ]
+duraciones_anuladas = m.where(F.col("duracion_cruda").isNotNull() & F.col("duracion_pactada_dias").isNull()).count()
 m = m.select(*COLUMNAS)
 destino = f"s3://{BUCKET}/refined/modelo/fecha_corte={FECHA}/"
 m.repartition(4).write.mode("overwrite").partitionBy("conjunto").parquet(destino)
@@ -163,7 +173,7 @@ m.repartition(4).write.mode("overwrite").partitionBy("conjunto").parquet(destino
 r = spark.read.parquet(destino)
 resumen = {
     "fecha_corte": FECHA, "limite_censura": LIMITE_CENSURA,
-    "filas_alcance": r.count(),
+    "filas_alcance": r.count(), "duraciones_implausibles_anuladas": duraciones_anuladas,
     "por_conjunto": [row.asDict() for row in r.groupBy("conjunto", "censurado").agg(
         F.count("*").alias("n"), F.round(F.avg("y"), 4).alias("tasa_y"),
         F.round(F.avg("y_adicion"), 4).alias("tasa_adicion"), F.round(F.avg("y_prorroga"), 4).alias("tasa_prorroga"))

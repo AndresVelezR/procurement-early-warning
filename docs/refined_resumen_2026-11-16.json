@@ -2,81 +2,82 @@
  "fecha_corte": "2026-11-16",
  "limite_censura": "2026-08-18",
  "filas_alcance": 157502,
+ "duraciones_implausibles_anuladas": 15803,
  "por_conjunto": [
   {
    "conjunto": "entrenamiento",
    "censurado": 0,
-   "n": 68726,
-   "tasa_y": 0.1999,
+   "n": 68687,
+   "tasa_y": 0.1998,
    "tasa_adicion": 0.0929,
    "tasa_prorroga": 0.1168
   },
   {
    "conjunto": "entrenamiento",
    "censurado": 1,
-   "n": 103,
-   "tasa_y": 0.2039,
-   "tasa_adicion": 0.0971,
-   "tasa_prorroga": 0.1165
+   "n": 142,
+   "tasa_y": 0.2113,
+   "tasa_adicion": 0.1127,
+   "tasa_prorroga": 0.1056
   },
   {
    "conjunto": "prueba",
    "censurado": 0,
-   "n": 43782,
-   "tasa_y": 0.2124,
+   "n": 43748,
+   "tasa_y": 0.2122,
    "tasa_adicion": 0.0842,
-   "tasa_prorroga": 0.137
+   "tasa_prorroga": 0.1367
   },
   {
    "conjunto": "prueba",
    "censurado": 1,
-   "n": 297,
-   "tasa_y": 0.4848,
-   "tasa_adicion": 0.0404,
-   "tasa_prorroga": 0.4512
+   "n": 331,
+   "tasa_y": 0.4864,
+   "tasa_adicion": 0.0393,
+   "tasa_prorroga": 0.4562
   },
   {
    "conjunto": "validacion",
    "censurado": 0,
-   "n": 44417,
-   "tasa_y": 0.2033,
+   "n": 44398,
+   "tasa_y": 0.2031,
    "tasa_adicion": 0.0872,
-   "tasa_prorroga": 0.1265
+   "tasa_prorroga": 0.1264
   },
   {
    "conjunto": "validacion",
    "censurado": 1,
-   "n": 177,
-   "tasa_y": 0.4972,
-   "tasa_adicion": 0.2147,
-   "tasa_prorroga": 0.4124
+   "n": 196,
+   "tasa_y": 0.5051,
+   "tasa_adicion": 0.199,
+   "tasa_prorroga": 0.4235
   }
  ],
  "por_tipo_no_censurado": [
   {
    "tipo_de_contrato": "Suministros",
-   "n": 65726,
+   "n": 65723,
    "tasa_y": 0.1772
   },
   {
    "tipo_de_contrato": "Compraventa",
-   "n": 53568,
+   "n": 53569,
    "tasa_y": 0.1395
   },
   {
    "tipo_de_contrato": "Obra",
-   "n": 25735,
-   "tasa_y": 0.3293
+   "n": 25706,
+   "tasa_y": 0.329
   },
   {
    "tipo_de_contrato": "Interventoría",
-   "n": 6578,
-   "tasa_y": 0.4748
+   "n": 6532,
+   "tasa_y": 0.476
   },
   {
    "tipo_de_contrato": "Consultoría",
-   "n": 5318,
-   "tasa_y": 0.2529
+   "n": 5303,
+   "tasa_y": 0.2533
   }
  ],
  "pct_con_proceso": 99.98,
@@ -99,7 +100,7 @@
   "dias_publicacion_a_adjudicacion": 16.72,
   "log_precio_base": 0.42,
   "descuento_adjudicacion": 0.42,
-  "duracion_pactada_dias": 0.05,
+  "duracion_pactada_dias": 10.08,
   "proveedores_invitados": 0.02,
   "proveedores_que_manifestaron": 0.02,
   "respuestas_al_procedimiento": 0.02,

@@ -14,13 +14,13 @@
 
 | Conjunto | Años | Contratos (sin censura) | Tasa de desviación `y` | Adición en valor | Prórroga |
 |---|---|---|---|---|---|
-| Entrenamiento | 2021–2022 | 68.726 | 20,0 % | 9,3 % | 11,7 % |
-| Validación | 2023 | 44.417 | 20,3 % | 8,7 % | 12,7 % |
-| Prueba | 2024 | 43.782 | 21,2 % | 8,4 % | 13,7 % |
-| **Total** | | **156.925** | | | |
+| Entrenamiento | 2021–2022 | 68.687 | 20,0 % | 9,3 % | 11,7 % |
+| Validación | 2023 | 44.398 | 20,3 % | 8,7 % | 12,6 % |
+| Prueba | 2024 | 43.748 | 21,2 % | 8,4 % | 13,7 % |
+| **Total** | | **156.833** | | | |
 
-Censurados (excluidos del modelo, pero sí se puntúan en el tablero como "vigentes"): 577 (0,4 %).
-Por tipo: Interventoría 47,5 %, Obra 32,9 %, Consultoría 25,3 %, Suministros 17,7 %, Compraventa 14,0 %.
+Censurados (excluidos del modelo, pero sí se puntúan en el tablero como "vigentes"): 669 (0,4 %).
+Por tipo: Interventoría 47,6 %, Obra 32,9 %, Consultoría 25,3 %, Suministros 17,7 %, Compraventa 14,0 %.
 
 **Línea base:** un auditor que escoge al azar acierta ~20 de cada 100. El modelo debe superar eso en el top-k.
 
@@ -43,14 +43,20 @@ casi todo prórroga. **Causa:** esa fecha se actualiza con cada prórroga; un co
 y caía en la censura. Excluirlos escondía positivos (sesgo de selección).
 
 Corrección: `fin_pactado = inicio (o firma) + duración pactada del proceso`, que no cambia con las prórrogas.
+Si la duración no es plausible, respaldo: `fin publicado − días adicionados` (el fin original sin las prórrogas).
 
-| | Versión 1 (fin publicado) | Versión 2 (fin pactado) |
-|---|---|---|
-| Censurados | 1.757 | **577** |
-| Tasa `y` de censurados en entrenamiento | ~75 % | **20,4 %** (igual a la de los no censurados: 20,0 %) |
+**Duración plausible: (0, 20 años].** Al entrenar apareció un `fin_pactado` en el año 24.608. Revisando la fuente:
+14.049 procesos del alcance reportan duración **0** (en SECOP significa "no reportada") y solo 13 tienen duraciones
+absurdas. Ambos casos → nulo (15.803 contratos), igual que las fechas imposibles en trusted. LightGBM usa el nulo
+como información ("no reportó duración") sin inventar un valor.
+
+| | V1 (fin publicado) | V2 (fin pactado) | V3 (V2 + duración plausible + respaldo) |
+|---|---|---|---|
+| Censurados | 1.757 | 577 | **669** |
+| Tasa `y` de censurados en entrenamiento | ~75 % | 20,4 % | **21,1 %** (no censurados: 20,0 %) |
 
 En entrenamiento los censurados ya se parecen al resto: la regla ya no "elige" por el resultado. En validación y
-prueba los censurados aún muestran ~49 %; son pocos (474) y son contratos largos que ya registraron una prórroga
+prueba los censurados aún muestran ~49 %; son pocos (527) y son contratos largos que ya registraron una prórroga
 temprana; se declara como limitación menor.
 
 ## 3 preguntas que te haría el jurado
@@ -62,4 +68,4 @@ temprana; se declara como limitación menor.
    portafolio era 1 a muchos en el 30 % y duplicaba contratos.
 3. **"¿Qué es un contrato censurado?"** → Uno cuyo fin **pactado** es posterior al 18-ago-2026 (corte − 90 días):
    todavía no se sabe si se desviará, así que no se usa para entrenar ni evaluar. Se usa el fin pactado y no el
-   publicado porque el publicado se mueve con las prórrogas y sesgaba la muestra (pasamos de 1.757 a 577 censurados).
+   publicado porque el publicado se mueve con las prórrogas y sesgaba la muestra (pasamos de 1.757 a 669 censurados).
