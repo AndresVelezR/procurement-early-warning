@@ -1,0 +1,75 @@
+{
+ "fecha_corte": "2026-11-16",
+ "datasets": {
+  "contratos": {
+   "filas_raw": 5717409,
+   "filas_trusted": 5717409,
+   "columnas_trusted": 81,
+   "columnas_excluidas": [
+    "nombre_representante_legal",
+    "nacionalidad_representante_legal",
+    "domicilio_representante_legal",
+    "tipo_de_identificaci_n_representante_legal",
+    "identificaci_n_representante_legal",
+    "g_nero_representante_legal",
+    "nombre_del_banco",
+    "tipo_de_cuenta",
+    "n_mero_de_cuenta",
+    "nombre_ordenador_del_gasto",
+    "tipo_de_documento_ordenador_del_gasto",
+    "n_mero_de_documento_ordenador_del_gasto",
+    "nombre_supervisor",
+    "tipo_de_documento_supervisor",
+    "n_mero_de_documento_supervisor",
+    "nombre_ordenador_de_pago",
+    "tipo_de_documento_ordenador_de_pago",
+    "n_mero_de_documento_ordenador_de_pago"
+   ],
+   "fechas_fuera_de_rango_anuladas": {
+    "fecha_de_inicio_del_contrato": 7,
+    "fecha_de_fin_del_contrato": 23,
+    "fecha_inicio_liquidacion": 40,
+    "fecha_fin_liquidacion": 8,
+    "fecha_de_notificaci_n_de_prorrogaci_n": 34
+   }
+  },
+  "procesos": {
+   "filas_raw": 8983284,
+   "filas_trusted": 8983198,
+   "columnas_trusted": 62,
+   "columnas_excluidas": [
+    "nombre_del_adjudicador",
+    "nombre_del_proveedor"
+   ],
+   "fechas_fuera_de_rango_anuladas": {
+    "fecha_de_recepcion_de": 1
+   }
+  },
+  "adiciones": {
+   "filas_raw": 8516931,
+   "filas_trusted": 8516931,
+   "columnas_trusted": 8,
+   "columnas_excluidas": [],
+   "fechas_fuera_de_rango_anuladas": {}
+  }
+ },
+ "cruce_alcance": {
+  "contratos_alcance": 157502,
+  "procesos_notice_uid_filas": 8895230,
+  "procesos_notice_uid_distintos": 8895037,
+  "por_notice_uid": {
+   "None": 36,
+   "1": 157466
+  },
+  "por_portafolio": {
+   "None": 6,
+   "1": 109835,
+   "2": 35335,
+   "3": 12256,
+   "4": 42,
+   "5": 19,
+   "6": 8,
+   "7": 1
+  }
+ }
+}
