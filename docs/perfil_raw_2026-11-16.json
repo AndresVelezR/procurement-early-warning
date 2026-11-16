@@ -1,0 +1,2929 @@
+{
+ "fecha_corte": "2026-11-16",
+ "datasets": {
+  "contratos": {
+   "filas": 5717409,
+   "n_columnas": 96,
+   "peso_s3_mb": 2148.9,
+   "columnas": [
+    {
+     "columna": "nombre_entidad",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 5997,
+     "largo_max": 147,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nit_entidad",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4854,
+     "largo_max": 10,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "departamento",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 34,
+     "largo_max": 40,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "ciudad",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 913,
+     "largo_max": 27,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "localizaci_n",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1152,
+     "largo_max": 66,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "orden",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4,
+     "largo_max": 20,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Territorial",
+       3740715
+      ],
+      [
+       "Nacional",
+       1895788
+      ],
+      [
+       "Corporación Autónoma",
+       80887
+      ],
+      [
+       "No Definido",
+       19
+      ]
+     ]
+    },
+    {
+     "columna": "sector",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 25,
+     "largo_max": 50,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Servicio Público",
+       1444180
+      ],
+      [
+       "No aplica/No pertenece",
+       874649
+      ],
+      [
+       "Salud y Protección Social",
+       828127
+      ],
+      [
+       "Educación Nacional",
+       315928
+      ],
+      [
+       "Trabajo",
+       272598
+      ],
+      [
+       "Ambiente y Desarrollo Sostenible",
+       242522
+      ],
+      [
+       "defensa",
+       240068
+      ],
+      [
+       "deportes",
+       218868
+      ]
+     ]
+    },
+    {
+     "columna": "rama",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 5,
+     "largo_max": 20,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Ejecutivo",
+       4668317
+      ],
+      [
+       "Corporación Autónoma",
+       961347
+      ],
+      [
+       "Legislativo",
+       46509
+      ],
+      [
+       "Judicial",
+       41217
+      ],
+      [
+       "No Definido",
+       19
+      ]
+     ]
+    },
+    {
+     "columna": "entidad_centralizada",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 15,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Centralizada",
+       4624413
+      ],
+      [
+       "Descentralizada",
+       1092996
+      ]
+     ]
+    },
+    {
+     "columna": "proceso_de_compra",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 5129066,
+     "largo_max": 17,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "id_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 5852184,
+     "largo_max": 19,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "referencia_del_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4424114,
+     "largo_max": 200,
+     "pct_numericos": 7.13,
+     "pct_fechas": 0.77
+    },
+    {
+     "columna": "estado_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 11,
+     "largo_max": 17,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "En ejecución",
+       1756942
+      ],
+      [
+       "Cerrado",
+       1748372
+      ],
+      [
+       "Modificado",
+       1114405
+      ],
+      [
+       "terminado",
+       794994
+      ],
+      [
+       "Aprobado",
+       202214
+      ],
+      [
+       "enviado Proveedor",
+       43709
+      ],
+      [
+       "cedido",
+       27705
+      ],
+      [
+       "En aprobación",
+       22929
+      ]
+     ]
+    },
+    {
+     "columna": "codigo_de_categoria_principal",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 14388,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "descripcion_del_proceso",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3193757,
+     "largo_max": 300,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "tipo_de_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 25,
+     "largo_max": 30,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Prestación de servicios",
+       4907801
+      ],
+      [
+       "Otro",
+       206227
+      ],
+      [
+       "Decreto 092 de 2017",
+       204987
+      ],
+      [
+       "Suministros",
+       138043
+      ],
+      [
+       "Compraventa",
+       111262
+      ],
+      [
+       "Obra",
+       50579
+      ],
+      [
+       "Arrendamiento de inmuebles",
+       44704
+      ],
+      [
+       "Interventoría",
+       12721
+      ]
+     ]
+    },
+    {
+     "columna": "modalidad_de_contratacion",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 14,
+     "largo_max": 59,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Contratación directa",
+       4362126
+      ],
+      [
+       "Contratación régimen especial",
+       770868
+      ],
+      [
+       "Mínima cuantía",
+       315228
+      ],
+      [
+       "Contratación Directa (con ofertas)",
+       73332
+      ],
+      [
+       "Selección Abreviada de Menor Cuantía",
+       58718
+      ],
+      [
+       "Selección abreviada subasta inversa",
+       48873
+      ],
+      [
+       "Contratación régimen especial (con ofertas)",
+       45861
+      ],
+      [
+       "Concurso de méritos abierto",
+       15958
+      ]
+     ]
+    },
+    {
+     "columna": "justificacion_modalidad_de",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 46,
+     "largo_max": 90,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "fecha_de_firma",
+     "tipo_sugerido": "fecha",
+     "nulos": 66468,
+     "pct_nulos": 1.16,
+     "vacios": 0,
+     "distintos_aprox": 5808145,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_inicio_del_contrato",
+     "tipo_sugerido": "fecha",
+     "nulos": 120974,
+     "pct_nulos": 2.12,
+     "vacios": 0,
+     "distintos_aprox": 504045,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_fin_del_contrato",
+     "tipo_sugerido": "fecha",
+     "nulos": 43,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 89240,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "condiciones_de_entrega",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 34,
+     "largo_max": 58,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "tipodocproveedor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 10,
+     "largo_max": 31,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Cédula de Ciudadanía",
+       4826063
+      ],
+      [
+       "NIT",
+       861561
+      ],
+      [
+       "Otro",
+       10901
+      ],
+      [
+       "No Definido",
+       9447
+      ],
+      [
+       "Cédula de Extranjería",
+       6902
+      ],
+      [
+       "Permiso por Protección Temporal",
+       1405
+      ],
+      [
+       "Pasaporte",
+       463
+      ],
+      [
+       "Tarjeta de Identidad",
+       458
+      ]
+     ]
+    },
+    {
+     "columna": "documento_proveedor",
+     "tipo_sugerido": "numérica",
+     "nulos": 3,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1267570,
+     "largo_max": 74,
+     "pct_numericos": 99.6,
+     "pct_fechas": 0.02
+    },
+    {
+     "columna": "proveedor_adjudicado",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1196868,
+     "largo_max": 150,
+     "pct_numericos": 0.1,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "es_grupo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5679863
+      ],
+      [
+       "Si",
+       37546
+      ]
+     ]
+    },
+    {
+     "columna": "es_pyme",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       4895447
+      ],
+      [
+       "Si",
+       821962
+      ]
+     ]
+    },
+    {
+     "columna": "habilita_pago_adelantado",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5198086
+      ],
+      [
+       "No Definido",
+       515293
+      ],
+      [
+       "Si",
+       4030
+      ]
+     ]
+    },
+    {
+     "columna": "liquidaci_n",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5065529
+      ],
+      [
+       "Si",
+       651880
+      ]
+     ]
+    },
+    {
+     "columna": "obligaci_n_ambiental",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5575708
+      ],
+      [
+       "Si",
+       141701
+      ]
+     ]
+    },
+    {
+     "columna": "obligaciones_postconsumo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5715814
+      ],
+      [
+       "Si",
+       1595
+      ]
+     ]
+    },
+    {
+     "columna": "reversion",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5716703
+      ],
+      [
+       "Si",
+       706
+      ]
+     ]
+    },
+    {
+     "columna": "origen_de_los_recursos",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 16,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Distribuido",
+       4600425
+      ],
+      [
+       "Recursos Propios",
+       1116984
+      ]
+     ]
+    },
+    {
+     "columna": "destino_gasto",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4,
+     "largo_max": 14,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Inversión",
+       3529240
+      ],
+      [
+       "Funcionamiento",
+       2149989
+      ],
+      [
+       "No Definido",
+       24797
+      ],
+      [
+       "No aplica",
+       13383
+      ]
+     ]
+    },
+    {
+     "columna": "valor_del_contrato",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1319030,
+     "largo_max": 18,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.04
+    },
+    {
+     "columna": "valor_de_pago_adelantado",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4912,
+     "largo_max": 17,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "valor_facturado",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 870370,
+     "largo_max": 16,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.02
+    },
+    {
+     "columna": "valor_pendiente_de_pago",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1081064,
+     "largo_max": 18,
+     "pct_numericos": 100.0,
+     "pct_fechas": 1.52
+    },
+    {
+     "columna": "valor_pagado",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 798256,
+     "largo_max": 16,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.02
+    },
+    {
+     "columna": "valor_amortizado",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1333,
+     "largo_max": 17,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "valor_pendiente_de",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4431,
+     "largo_max": 17,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "valor_pendiente_de_ejecucion",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1081820,
+     "largo_max": 18,
+     "pct_numericos": 100.0,
+     "pct_fechas": 1.52
+    },
+    {
+     "columna": "saldo_cdp",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 734662,
+     "largo_max": 18,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.03
+    },
+    {
+     "columna": "saldo_vigencia",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 34307,
+     "largo_max": 15,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "espostconflicto",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5682242
+      ],
+      [
+       "Si",
+       35167
+      ]
+     ]
+    },
+    {
+     "columna": "dias_adicionados",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1004,
+     "largo_max": 6,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "puntos_del_acuerdo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 8,
+     "largo_max": 38,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No aplica",
+       5685361
+      ],
+      [
+       "FinConflicto",
+       12402
+      ],
+      [
+       "VictimasConflicto",
+       10585
+      ],
+      [
+       "ReformaRuralIntegral",
+       8695
+      ],
+      [
+       "ImplementacionVerificacionRefrendacion",
+       275
+      ],
+      [
+       "SolucionProblemaDrogas",
+       40
+      ],
+      [
+       "ParticipacionPolitica",
+       26
+      ],
+      [
+       "TG",
+       25
+      ]
+     ]
+    },
+    {
+     "columna": "pilares_del_acuerdo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 29,
+     "largo_max": 22,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "urlproceso",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 5126604,
+     "largo_max": 150,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nombre_representante_legal",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1226330,
+     "largo_max": 80,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nacionalidad_representante_legal",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 98,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "domicilio_representante_legal",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 375635,
+     "largo_max": 500,
+     "pct_numericos": 0.04,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "tipo_de_identificaci_n_representante_legal",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 10,
+     "largo_max": 31,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Sin Descripcion",
+       3844767
+      ],
+      [
+       "Cédula de Ciudadanía",
+       1796968
+      ],
+      [
+       "NIT",
+       64707
+      ],
+      [
+       "Otro",
+       5376
+      ],
+      [
+       "Cédula de Extranjería",
+       4253
+      ],
+      [
+       "Pasaporte",
+       516
+      ],
+      [
+       "Permiso por Protección Temporal",
+       366
+      ],
+      [
+       "Tarjeta de Identidad",
+       334
+      ]
+     ]
+    },
+    {
+     "columna": "identificaci_n_representante_legal",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 382993,
+     "largo_max": 20,
+     "pct_numericos": 32.73,
+     "pct_fechas": 0.02
+    },
+    {
+     "columna": "g_nero_representante_legal",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Mujer",
+       2207323
+      ],
+      [
+       "Hombre",
+       1868780
+      ],
+      [
+       "No Definido",
+       1627417
+      ],
+      [
+       "Otro",
+       13889
+      ]
+     ]
+    },
+    {
+     "columna": "presupuesto_general_de_la_nacion_pgn",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 377594,
+     "largo_max": 16,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "sistema_general_de_participaciones",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 88328,
+     "largo_max": 15,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "sistema_general_de_regal_as",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 23326,
+     "largo_max": 12,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "recursos_propios_alcald_as_gobernaciones_y_resguardos_ind_genas_",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 434131,
+     "largo_max": 15,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "recursos_de_credito",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 9573,
+     "largo_max": 13,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "recursos_propios",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 336264,
+     "largo_max": 17,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "ultima_actualizacion",
+     "tipo_sugerido": "fecha",
+     "nulos": 2154901,
+     "pct_nulos": 37.69,
+     "vacios": 0,
+     "distintos_aprox": 3530212,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "codigo_entidad",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 5760,
+     "largo_max": 9,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "codigo_proveedor",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1295480,
+     "largo_max": 9,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "fecha_inicio_liquidacion",
+     "tipo_sugerido": "fecha",
+     "nulos": 5061727,
+     "pct_nulos": 88.53,
+     "vacios": 0,
+     "distintos_aprox": 48028,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_fin_liquidacion",
+     "tipo_sugerido": "fecha",
+     "nulos": 5061761,
+     "pct_nulos": 88.53,
+     "vacios": 0,
+     "distintos_aprox": 63378,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "objeto_del_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3286102,
+     "largo_max": 500,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "duraci_n_del_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3269,
+     "largo_max": 17,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nombre_del_banco",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 12434,
+     "largo_max": 100,
+     "pct_numericos": 0.03,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "tipo_de_cuenta",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No Definido",
+       3870112
+      ],
+      [
+       "Ahorros",
+       1640711
+      ],
+      [
+       "Corriente",
+       206586
+      ]
+     ]
+    },
+    {
+     "columna": "n_mero_de_cuenta",
+     "tipo_sugerido": "texto",
+     "nulos": 50,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 577660,
+     "largo_max": 85,
+     "pct_numericos": 31.27,
+     "pct_fechas": 0.03
+    },
+    {
+     "columna": "el_contrato_puede_ser_prorrogado",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       4741823
+      ],
+      [
+       "Si",
+       975586
+      ]
+     ]
+    },
+    {
+     "columna": "fecha_de_notificaci_n_de_prorrogaci_n",
+     "tipo_sugerido": "fecha",
+     "nulos": 5151706,
+     "pct_nulos": 90.11,
+     "vacios": 0,
+     "distintos_aprox": 41149,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "nombre_ordenador_del_gasto",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 23835,
+     "largo_max": 80,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "tipo_de_documento_ordenador_del_gasto",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 14,
+     "largo_max": 31,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Cédula de Ciudadanía",
+       4004908
+      ],
+      [
+       "No definido",
+       1611270
+      ],
+      [
+       "Otro",
+       34529
+      ],
+      [
+       "NIT",
+       29783
+      ],
+      [
+       "Cédula de Extranjería",
+       25772
+      ],
+      [
+       "Citizenship Identification",
+       9885
+      ],
+      [
+       "Tarjeta de Identidad",
+       986
+      ],
+      [
+       "Other",
+       198
+      ]
+     ]
+    },
+    {
+     "columna": "n_mero_de_documento_ordenador_del_gasto",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 19221,
+     "largo_max": 20,
+     "pct_numericos": 68.29,
+     "pct_fechas": 0.07
+    },
+    {
+     "columna": "nombre_supervisor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 97854,
+     "largo_max": 80,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "tipo_de_documento_supervisor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 15,
+     "largo_max": 31,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Cédula de Ciudadanía",
+       3775815
+      ],
+      [
+       "No definido",
+       1905947
+      ],
+      [
+       "NIT",
+       12234
+      ],
+      [
+       "Citizenship Identification",
+       10695
+      ],
+      [
+       "Otro",
+       7670
+      ],
+      [
+       "Cédula de Extranjería",
+       4289
+      ],
+      [
+       "Tarjeta de Identidad",
+       384
+      ],
+      [
+       "Pasaporte",
+       142
+      ]
+     ]
+    },
+    {
+     "columna": "n_mero_de_documento_supervisor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 82254,
+     "largo_max": 20,
+     "pct_numericos": 64.68,
+     "pct_fechas": 0.04
+    },
+    {
+     "columna": "nombre_ordenador_de_pago",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 18126,
+     "largo_max": 80,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "tipo_de_documento_ordenador_de_pago",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 12,
+     "largo_max": 31,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No definido",
+       4717496
+      ],
+      [
+       "Cédula de Ciudadanía",
+       961098
+      ],
+      [
+       "Cédula de Extranjería",
+       13003
+      ],
+      [
+       "NIT",
+       11611
+      ],
+      [
+       "Otro",
+       9826
+      ],
+      [
+       "Citizenship Identification",
+       2850
+      ],
+      [
+       "Tarjeta de Identidad",
+       757
+      ],
+      [
+       "Permiso especial de permanencia",
+       624
+      ]
+     ]
+    },
+    {
+     "columna": "n_mero_de_documento_ordenador_de_pago",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 16517,
+     "largo_max": 20,
+     "pct_numericos": 16.57,
+     "pct_fechas": 0.01
+    },
+    {
+     "columna": "documentos_tipo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       4776812
+      ],
+      [
+       "No definido",
+       918917
+      ],
+      [
+       "Si",
+       21680
+      ]
+     ]
+    },
+    {
+     "columna": "descripcion_documentos_tipo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 19,
+     "largo_max": 100,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No definido",
+       5695727
+      ],
+      [
+       "Infraestructura de transporte",
+       7758
+      ],
+      [
+       "Convenios solidarios - Régimen artículo 95, Ley 2166 de 2021",
+       7638
+      ],
+      [
+       "Sector de infraestructura social (Cultura, recreación y deporte)",
+       1523
+      ],
+      [
+       "Infraestructura de transporte (interventoría de obra pública)",
+       1191
+      ],
+      [
+       "Sector de infraestructura social (Educación)",
+       846
+      ],
+      [
+       "Infraestructura de transporte (Consultoría estudios de ingeniería de infraestructura de transporte)",
+       514
+      ],
+      [
+       "Sector de infraestructura social (Institucional)",
+       511
+      ]
+     ]
+    },
+    {
+     "columna": "direcci_n_de_ejecuci_n_del_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 14042,
+     "largo_max": 255,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "criterios_de_sostenibilidad_ambiental",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No definido",
+       5629880
+      ],
+      [
+       "No",
+       83720
+      ],
+      [
+       "Sí",
+       3809
+      ]
+     ]
+    },
+    {
+     "columna": "requisitos_ambientales_en_las_especificaciones_t_cnicas",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No definido",
+       5713597
+      ],
+      [
+       "Sí",
+       2568
+      ],
+      [
+       "No",
+       1244
+      ]
+     ]
+    },
+    {
+     "columna": "criterios_ambientales_en_la_evaluaci_n_de_las_ofertas",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No definido",
+       5713597
+      ],
+      [
+       "Sí",
+       2083
+      ],
+      [
+       "No",
+       1729
+      ]
+     ]
+    },
+    {
+     "columna": "obligaciones_contractuales_o_poscontractuales_a_nivel_ambiental",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No definido",
+       5713597
+      ],
+      [
+       "Sí",
+       3527
+      ],
+      [
+       "No",
+       285
+      ]
+     ]
+    },
+    {
+     "columna": "uso_de_etiquetado_ecol_gico",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No definido",
+       5713597
+      ],
+      [
+       "No",
+       3211
+      ],
+      [
+       "Sí",
+       601
+      ]
+     ]
+    },
+    {
+     "columna": "obligaciones_posconsumo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       5715265
+      ],
+      [
+       "Sí",
+       1595
+      ],
+      [
+       "No definido",
+       549
+      ]
+     ]
+    },
+    {
+     "columna": "fecha_inicio_obligaciones_posconsumo",
+     "tipo_sugerido": "fecha",
+     "nulos": 5715652,
+     "pct_nulos": 99.97,
+     "vacios": 0,
+     "distintos_aprox": 1352,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_fin_obligaciones_posconsumo",
+     "tipo_sugerido": "fecha",
+     "nulos": 5715688,
+     "pct_nulos": 99.97,
+     "vacios": 0,
+     "distintos_aprox": 1245,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_inicio_reversi_n",
+     "tipo_sugerido": "fecha",
+     "nulos": 5716627,
+     "pct_nulos": 99.99,
+     "vacios": 0,
+     "distintos_aprox": 559,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_fin_reversi_n",
+     "tipo_sugerido": "fecha",
+     "nulos": 5716654,
+     "pct_nulos": 99.99,
+     "vacios": 0,
+     "distintos_aprox": 559,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "socrata_id",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 6138785,
+     "largo_max": 18,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    }
+   ]
+  },
+  "procesos": {
+   "filas": 8983284,
+   "n_columnas": 61,
+   "peso_s3_mb": 2151.0,
+   "columnas": [
+    {
+     "columna": "entidad",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 11579,
+     "largo_max": 150,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nit_entidad",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 10844,
+     "largo_max": 11,
+     "pct_numericos": 99.96,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "departamento_entidad",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 34,
+     "largo_max": 40,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "ciudad_entidad",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1026,
+     "largo_max": 27,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "ordenentidad",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4,
+     "largo_max": 20,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Territorial",
+       6091397
+      ],
+      [
+       "Nacional",
+       2753895
+      ],
+      [
+       "Corporación Autónoma",
+       137878
+      ],
+      [
+       "No Definido",
+       114
+      ]
+     ]
+    },
+    {
+     "columna": "entidad_centralizada",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 15,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Centralizada",
+       7481338
+      ],
+      [
+       "Descentralizada",
+       1501946
+      ]
+     ]
+    },
+    {
+     "columna": "id_del_proceso",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 9067989,
+     "largo_max": 17,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "referencia_del_proceso",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 7030927,
+     "largo_max": 200,
+     "pct_numericos": 6.6,
+     "pct_fechas": 1.43
+    },
+    {
+     "columna": "ppi",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 12356,
+     "largo_max": 13,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "id_del_portafolio",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 9074328,
+     "largo_max": 17,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nombre_del_procedimiento",
+     "tipo_sugerido": "texto",
+     "nulos": 5,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4464558,
+     "largo_max": 200,
+     "pct_numericos": 0.68,
+     "pct_fechas": 0.04
+    },
+    {
+     "columna": "descripci_n_del_procedimiento",
+     "tipo_sugerido": "texto",
+     "nulos": 1,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 4970481,
+     "largo_max": 500,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "fase",
+     "tipo_sugerido": "texto",
+     "nulos": 88179,
+     "pct_nulos": 0.98,
+     "vacios": 0,
+     "distintos_aprox": 14,
+     "largo_max": 47,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Presentación de oferta",
+       7795215
+      ],
+      [
+       "Fase de ofertas",
+       852066
+      ],
+      [
+       "Presentación de observaciones",
+       151243
+      ],
+      [
+       null,
+       88179
+      ],
+      [
+       "Manifestación de interés (Menor Cuantía)",
+       63898
+      ],
+      [
+       "Clarification submission",
+       9313
+      ],
+      [
+       "Estimate Phase",
+       8254
+      ],
+      [
+       "Fase de Selección (Presentación de ofertas)",
+       7905
+      ]
+     ]
+    },
+    {
+     "columna": "fecha_de_publicacion_del",
+     "tipo_sugerido": "fecha",
+     "nulos": 125323,
+     "pct_nulos": 1.4,
+     "vacios": 0,
+     "distintos_aprox": 9173533,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_ultima_publicaci",
+     "tipo_sugerido": "fecha",
+     "nulos": 125323,
+     "pct_nulos": 1.4,
+     "vacios": 0,
+     "distintos_aprox": 9173533,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_publicacion_fase",
+     "tipo_sugerido": "fecha",
+     "nulos": 8983270,
+     "pct_nulos": 100.0,
+     "vacios": 0,
+     "distintos_aprox": 14,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0,
+     "top": [
+      [
+       null,
+       8983270
+      ],
+      [
+       "2023-09-25T14:16:33.264",
+       1
+      ],
+      [
+       "2024-06-11T16:39:11.901",
+       1
+      ],
+      [
+       "2023-11-23T12:10:26.426",
+       1
+      ],
+      [
+       "2023-11-14T07:35:51.042",
+       1
+      ],
+      [
+       "2022-11-22T08:00:30.861",
+       1
+      ],
+      [
+       "2022-11-15T09:25:52.544",
+       1
+      ],
+      [
+       "2022-10-27T13:42:27.135",
+       1
+      ]
+     ]
+    },
+    {
+     "columna": "fecha_de_publicacion_fase_1",
+     "tipo_sugerido": "fecha",
+     "nulos": 8983272,
+     "pct_nulos": 100.0,
+     "vacios": 0,
+     "distintos_aprox": 12,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0,
+     "top": [
+      [
+       null,
+       8983272
+      ],
+      [
+       "2024-06-19T13:00:50.301",
+       1
+      ],
+      [
+       "2023-11-20T07:13:00.714",
+       1
+      ],
+      [
+       "2022-11-22T14:08:14.560",
+       1
+      ],
+      [
+       "2022-11-08T12:05:09.552",
+       1
+      ],
+      [
+       "2022-11-30T06:50:16.301",
+       1
+      ],
+      [
+       "2026-10-29T10:37:32.584",
+       1
+      ],
+      [
+       "2023-08-09T15:03:25.967",
+       1
+      ]
+     ]
+    },
+    {
+     "columna": "fecha_de_publicacion",
+     "tipo_sugerido": "fecha",
+     "nulos": 8916120,
+     "pct_nulos": 99.25,
+     "vacios": 0,
+     "distintos_aprox": 66778,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_publicacion_fase_2",
+     "tipo_sugerido": "fecha",
+     "nulos": 8821772,
+     "pct_nulos": 98.2,
+     "vacios": 0,
+     "distintos_aprox": 161645,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_publicacion_fase_3",
+     "tipo_sugerido": "fecha",
+     "nulos": 354025,
+     "pct_nulos": 3.94,
+     "vacios": 0,
+     "distintos_aprox": 8765728,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "id_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 516114,
+     "largo_max": 19,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "precio_base",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1674084,
+     "largo_max": 18,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.59
+    },
+    {
+     "columna": "modalidad_de_contratacion",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 16,
+     "largo_max": 59,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Contratación directa",
+       4196728
+      ],
+      [
+       "Contratación régimen especial",
+       3689012
+      ],
+      [
+       "Mínima cuantía",
+       387804
+      ],
+      [
+       "Selección Abreviada de Menor Cuantía",
+       205830
+      ],
+      [
+       "Solicitud de información a los Proveedores",
+       175616
+      ],
+      [
+       "Selección abreviada subasta inversa",
+       96410
+      ],
+      [
+       "Contratación Directa (con ofertas)",
+       86130
+      ],
+      [
+       "Contratación régimen especial (con ofertas)",
+       54380
+      ]
+     ]
+    },
+    {
+     "columna": "justificaci_n_modalidad_de",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 38,
+     "largo_max": 90,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "duracion",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2409,
+     "largo_max": 9,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.08
+    },
+    {
+     "columna": "unidad_de_duracion",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 6,
+     "largo_max": 15,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "día(s)",
+       5391696
+      ],
+      [
+       "Mes(es)",
+       3523751
+      ],
+      [
+       "Año(s)",
+       45459
+      ],
+      [
+       "Semana(s)",
+       8737
+      ],
+      [
+       "Hora(s)",
+       8542
+      ],
+      [
+       "No Especificado",
+       5099
+      ]
+     ]
+    },
+    {
+     "columna": "fecha_de_recepcion_de",
+     "tipo_sugerido": "fecha",
+     "nulos": 7896654,
+     "pct_nulos": 87.9,
+     "vacios": 0,
+     "distintos_aprox": 90634,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_apertura_de_respuesta",
+     "tipo_sugerido": "fecha",
+     "nulos": 8157075,
+     "pct_nulos": 90.8,
+     "vacios": 0,
+     "distintos_aprox": 204277,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "fecha_de_apertura_efectiva",
+     "tipo_sugerido": "fecha",
+     "nulos": 7982258,
+     "pct_nulos": 88.86,
+     "vacios": 0,
+     "distintos_aprox": 803658,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "ciudad_de_la_unidad_de",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1019,
+     "largo_max": 27,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nombre_de_la_unidad_de",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 24620,
+     "largo_max": 70,
+     "pct_numericos": 0.01,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "proveedores_invitados",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 7011,
+     "largo_max": 5,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.59
+    },
+    {
+     "columna": "proveedores_con_invitacion",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 435,
+     "largo_max": 4,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "visualizaciones_del",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 553,
+     "largo_max": 4,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "proveedores_que_manifestaron",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1,
+     "largo_max": 1,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "0",
+       8983284
+      ]
+     ]
+    },
+    {
+     "columna": "respuestas_al_procedimiento",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 207,
+     "largo_max": 4,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "respuestas_externas",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 31,
+     "largo_max": 2,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "conteo_de_respuestas_a_ofertas",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 72,
+     "largo_max": 3,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "proveedores_unicos_con",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 204,
+     "largo_max": 4,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "numero_de_lotes",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 180,
+     "largo_max": 3,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "estado_del_procedimiento",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 9,
+     "largo_max": 13,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Seleccionado",
+       5355316
+      ],
+      [
+       "Publicado",
+       2828836
+      ],
+      [
+       "Evaluación",
+       567093
+      ],
+      [
+       "Cancelado",
+       157475
+      ],
+      [
+       "Borrador",
+       41000
+      ],
+      [
+       "Abierto",
+       22053
+      ],
+      [
+       "Aprobado",
+       7487
+      ],
+      [
+       "En aprobación",
+       3857
+      ]
+     ]
+    },
+    {
+     "columna": "id_estado_del_procedimiento",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 6,
+     "largo_max": 3,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "70",
+       5236126
+      ],
+      [
+       "50",
+       2840110
+      ],
+      [
+       "60",
+       700181
+      ],
+      [
+       "100",
+       118687
+      ],
+      [
+       "0",
+       88179
+      ],
+      [
+       "80",
+       1
+      ]
+     ]
+    },
+    {
+     "columna": "adjudicado",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 2,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No",
+       8446212
+      ],
+      [
+       "Si",
+       537072
+      ]
+     ]
+    },
+    {
+     "columna": "id_adjudicacion",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 537787,
+     "largo_max": 15,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "codigoproveedor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 196455,
+     "largo_max": 13,
+     "pct_numericos": 8.08,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "departamento_proveedor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 98,
+     "largo_max": 41,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "ciudad_proveedor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1065,
+     "largo_max": 27,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "fecha_adjudicacion",
+     "tipo_sugerido": "fecha",
+     "nulos": 8448917,
+     "pct_nulos": 94.05,
+     "vacios": 0,
+     "distintos_aprox": 523159,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "valor_total_adjudicacion",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 330758,
+     "largo_max": 19,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.02
+    },
+    {
+     "columna": "nombre_del_adjudicador",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 26025,
+     "largo_max": 80,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nombre_del_proveedor",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 194170,
+     "largo_max": 150,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "nit_del_proveedor_adjudicado",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 41855,
+     "largo_max": 23,
+     "pct_numericos": 3.18,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "codigo_principal_de_categoria",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 19226,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "estado_de_apertura_del_proceso",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 2,
+     "largo_max": 7,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Abierto",
+       8161649
+      ],
+      [
+       "Cerrado",
+       821635
+      ]
+     ]
+    },
+    {
+     "columna": "tipo_de_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 27,
+     "largo_max": 30,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "subtipo_de_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 1,
+     "largo_max": 11,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "No Definido",
+       8983284
+      ]
+     ]
+    },
+    {
+     "columna": "categorias_adicionales",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 177052,
+     "largo_max": 500,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "urlproceso",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 9351432,
+     "largo_max": 98,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "codigo_entidad",
+     "tipo_sugerido": "numérica",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 12356,
+     "largo_max": 9,
+     "pct_numericos": 100.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "estado_resumen",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 16,
+     "largo_max": 47,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Presentación de oferta",
+       7300825
+      ],
+      [
+       "Fase de ofertas",
+       824918
+      ],
+      [
+       "Adjudicado",
+       529490
+      ],
+      [
+       "Presentación de observaciones",
+       151243
+      ],
+      [
+       "No Definido",
+       88179
+      ],
+      [
+       "Manifestación de interés (Menor Cuantía)",
+       63898
+      ],
+      [
+       "Clarification submission",
+       9313
+      ],
+      [
+       "Estimate Phase",
+       8254
+      ]
+     ]
+    },
+    {
+     "columna": "socrata_id",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 9478303,
+     "largo_max": 18,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    }
+   ]
+  },
+  "adiciones": {
+   "filas": 8516931,
+   "n_columnas": 6,
+   "peso_s3_mb": 712.0,
+   "columnas": [
+    {
+     "columna": "identificador",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 8858231,
+     "largo_max": 19,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "id_contrato",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3961804,
+     "largo_max": 19,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "tipo",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 10,
+     "largo_max": 21,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0,
+     "top": [
+      [
+       "Modificacion General",
+       4144854
+      ],
+      [
+       "Conclusion",
+       2062330
+      ],
+      [
+       "No definido",
+       1669515
+      ],
+      [
+       "Adicion en el valor",
+       259406
+      ],
+      [
+       "Reactivación",
+       142576
+      ],
+      [
+       "Suspensión",
+       129531
+      ],
+      [
+       "Cesion",
+       108195
+      ],
+      [
+       "Extension",
+       380
+      ]
+     ]
+    },
+    {
+     "columna": "descripcion",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 3505521,
+     "largo_max": 1000,
+     "pct_numericos": 0.01,
+     "pct_fechas": 0.0
+    },
+    {
+     "columna": "fecharegistro",
+     "tipo_sugerido": "fecha",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 8809006,
+     "largo_max": 23,
+     "pct_numericos": 0.0,
+     "pct_fechas": 100.0
+    },
+    {
+     "columna": "socrata_id",
+     "tipo_sugerido": "texto",
+     "nulos": 0,
+     "pct_nulos": 0.0,
+     "vacios": 0,
+     "distintos_aprox": 7971253,
+     "largo_max": 18,
+     "pct_numericos": 0.0,
+     "pct_fechas": 0.0
+    }
+   ]
+  }
+ },
+ "llaves": {
+  "contratos": {
+   "filas": 5717409,
+   "id_contrato_distintos": 5717409,
+   "id_contrato_nulos": 0,
+   "socrata_id_distintos": 5717409
+  },
+  "procesos": {
+   "filas": 8983284,
+   "id_del_proceso_distintos": 8983198,
+   "id_del_portafolio_distintos": 8747987,
+   "id_contrato_no_nulos": 8983284,
+   "id_contrato_distintos": 537055,
+   "procesos_con_mas_de_1_fila": 86,
+   "max_filas_por_proceso": 2
+  },
+  "adiciones": {
+   "filas": 8516931,
+   "identificador_distintos": 8516931,
+   "id_contrato_distintos": 4021074
+  }
+ },
+ "cruces": {
+  "contratos.proceso_de_compra -> procesos.id_del_portafolio": {
+   "claves_izq": 5184547,
+   "con_pareja": 5181031,
+   "pct": 99.93
+  },
+  "contratos.id_contrato -> procesos.id_contrato": {
+   "claves_izq": 5717409,
+   "con_pareja": 529482,
+   "pct": 9.26
+  },
+  "contratos.noticeUID(urlproceso) -> procesos.noticeUID(urlproceso)": {
+   "claves_izq": 5180843,
+   "con_pareja": 5177148,
+   "pct": 99.93
+  },
+  "adiciones.id_contrato -> contratos.id_contrato": {
+   "claves_izq": 4021074,
+   "con_pareja": 3929636,
+   "pct": 97.73
+  },
+  "contratos.id_contrato -> adiciones.id_contrato": {
+   "claves_izq": 5717409,
+   "con_pareja": 3929636,
+   "pct": 68.73
+  },
+  "ALCANCE contratos 2021-2024 (5 tipos) .proceso_de_compra -> procesos.id_del_portafolio": {
+   "claves_izq": 148061,
+   "con_pareja": 148055,
+   "pct": 100.0
+  },
+  "ALCANCE contratos 2021-2024 (5 tipos) .id_contrato -> procesos.id_contrato": {
+   "claves_izq": 157502,
+   "con_pareja": 122755,
+   "pct": 77.94
+  }
+ },
+ "alcance": {
+  "contratos_en_alcance": 157502,
+  "por_tipo": [
+   [
+    "Interventoría",
+    6711
+   ],
+   [
+    "Consultoría",
+    5475
+   ],
+   [
+    "Suministros",
+    65876
+   ],
+   [
+    "Obra",
+    25828
+   ],
+   [
+    "Compraventa",
+    53612
+   ]
+  ]
+ }
+}
