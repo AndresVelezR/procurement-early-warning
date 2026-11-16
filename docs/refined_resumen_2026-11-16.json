@@ -1,0 +1,121 @@
+{
+ "fecha_corte": "2026-11-16",
+ "limite_censura": "2026-08-18",
+ "filas_alcance": 157502,
+ "por_conjunto": [
+  {
+   "conjunto": "entrenamiento",
+   "censurado": 0,
+   "n": 68469,
+   "tasa_y": 0.1971,
+   "tasa_adicion": 0.0929,
+   "tasa_prorroga": 0.1138
+  },
+  {
+   "conjunto": "entrenamiento",
+   "censurado": 1,
+   "n": 360,
+   "tasa_y": 0.7194,
+   "tasa_adicion": 0.1028,
+   "tasa_prorroga": 0.6889
+  },
+  {
+   "conjunto": "prueba",
+   "censurado": 0,
+   "n": 43175,
+   "tasa_y": 0.2015,
+   "tasa_adicion": 0.0847,
+   "tasa_prorroga": 0.125
+  },
+  {
+   "conjunto": "prueba",
+   "censurado": 1,
+   "n": 904,
+   "tasa_y": 0.8219,
+   "tasa_adicion": 0.0476,
+   "tasa_prorroga": 0.8142
+  },
+  {
+   "conjunto": "validacion",
+   "censurado": 0,
+   "n": 44101,
+   "tasa_y": 0.1975,
+   "tasa_adicion": 0.0873,
+   "tasa_prorroga": 0.12
+  },
+  {
+   "conjunto": "validacion",
+   "censurado": 1,
+   "n": 493,
+   "tasa_y": 0.8256,
+   "tasa_adicion": 0.1197,
+   "tasa_prorroga": 0.8134
+  }
+ ],
+ "por_tipo_no_censurado": [
+  {
+   "tipo_de_contrato": "Suministros",
+   "n": 65582,
+   "tasa_y": 0.175
+  },
+  {
+   "tipo_de_contrato": "Compraventa",
+   "n": 53560,
+   "tasa_y": 0.1392
+  },
+  {
+   "tipo_de_contrato": "Obra",
+   "n": 25236,
+   "tasa_y": 0.3167
+  },
+  {
+   "tipo_de_contrato": "Interventoría",
+   "n": 6224,
+   "tasa_y": 0.4505
+  },
+  {
+   "tipo_de_contrato": "Consultoría",
+   "n": 5143,
+   "tasa_y": 0.23
+  }
+ ],
+ "pct_con_proceso": 99.98,
+ "nulos_variables_pct": {
+  "tipo_de_contrato": 0.0,
+  "modalidad_de_contratacion": 0.0,
+  "justificacion_modalidad_de": 0.0,
+  "orden": 0.0,
+  "sector": 0.0,
+  "rama": 0.0,
+  "departamento": 0.0,
+  "entidad_centralizada": 0.0,
+  "segmento_unspsc": 0.0,
+  "origen_de_los_recursos": 0.0,
+  "destino_gasto": 0.0,
+  "mes_firma": 0.0,
+  "cierre_vigencia": 0.0,
+  "ley_garantias": 0.0,
+  "dias_publicacion_a_firma": 0.02,
+  "dias_publicacion_a_adjudicacion": 16.72,
+  "log_precio_base": 0.42,
+  "descuento_adjudicacion": 0.42,
+  "duracion_pactada_dias": 0.05,
+  "proveedores_invitados": 0.02,
+  "proveedores_que_manifestaron": 0.02,
+  "respuestas_al_procedimiento": 0.02,
+  "proveedores_unicos_con": 0.02,
+  "oferente_unico": 0.02,
+  "numero_de_lotes": 0.02,
+  "es_grupo": 0.0,
+  "es_pyme": 0.0,
+  "pago_adelantado": 0.0,
+  "recursos_pgn": 0.0,
+  "recursos_sgp": 0.0,
+  "recursos_regalias": 0.0,
+  "tiene_proceso": 0.0,
+  "prov_contratos_previos": 0.0,
+  "prov_desviaciones_previas": 0.0,
+  "ent_contratos_previos": 0.0,
+  "ent_desviaciones_previas": 0.0
+ }
+}
