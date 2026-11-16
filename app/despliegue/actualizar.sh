@@ -1,0 +1,30 @@
+#!/bin/bash
+# Despliega (o actualiza) la aplicación en el servidor. Lo usan el primer arranque y cada actualización.
+# Uso: [ENTRENAR=1] actualizar.sh <bucket> <fecha_corte>
+set -euxo pipefail
+exec > >(tee -a /var/log/senal-app.log) 2>&1
+BUCKET="$1"; FECHA="$2"
+trap 'aws s3 cp /var/log/senal-app.log "s3://${BUCKET}/logs/app/despliegue.log" --quiet || true' EXIT
+
+# 1. Código nuevo, limpio (se borra la versión anterior para no dejar archivos huérfanos).
+rm -rf /opt/senal/app && mkdir -p /opt/senal
+aws s3 cp "s3://${BUCKET}/artifacts/app/app.tar.gz" /tmp/app.tar.gz
+tar -xzf /tmp/app.tar.gz -C /opt/senal
+cd /opt/senal/app
+
+# 2. Secretos: la contraseña de la base se genera AQUÍ la primera vez y no sale de la máquina.
+if [ ! -f /opt/senal/.env ]; then
+  umask 077
+  printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" > /opt/senal/.env
+fi
+{ cat /opt/senal/.env; echo "BUCKET=${BUCKET}"; echo "FECHA_CORTE=${FECHA}"; } > .env
+
+# 3. Construir, levantar la base, entrenar (si se pide) y levantar API y tablero.
+docker compose --profile entrenamiento build
+docker compose up -d db
+if [ "${ENTRENAR:-0}" = "1" ]; then
+  docker compose --profile entrenamiento run --rm entrenamiento
+fi
+docker compose up -d api tablero
+docker compose ps
+echo "DESPLIEGUE LISTO"
