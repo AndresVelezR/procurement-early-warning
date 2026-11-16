@@ -7,6 +7,7 @@ set -uxo pipefail
 BUCKET="__BUCKET__"
 FECHA="__FECHA__"
 LOG=/var/log/ingesta.log
+export AWS_DEFAULT_REGION=us-east-2   # boto3 no adivina la región dentro de EC2: hay que decírsela
 exec > >(tee -a "$LOG") 2>&1          # todo lo que se imprima queda también en el archivo de log
 
 # Pase lo que pase (éxito o error), al salir: subir el log y apagar la máquina.
@@ -20,7 +21,9 @@ trap terminar EXIT
 shutdown -h +240
 
 # Entorno virtual de Python: aísla las librerías del proyecto de las del sistema operativo.
-python3 -m venv /opt/venv
+# Python 3.11 (el 3.9 que trae el sistema ya no tiene soporte de boto3).
+dnf install -y python3.11
+python3.11 -m venv /opt/venv
 /opt/venv/bin/pip install --quiet requests boto3
 aws s3 cp "s3://${BUCKET}/artifacts/ingesta/ingesta_socrata.py" /opt/ingesta_socrata.py
 
