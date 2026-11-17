@@ -20,11 +20,35 @@ fi
 { cat /opt/senal/.env; echo "BUCKET=${BUCKET}"; echo "FECHA_CORTE=${FECHA}"; } > .env
 
 # 3. Construir, levantar la base, entrenar (si se pide) y levantar API y tablero.
-docker compose --profile entrenamiento build
+docker compose --profile entrenamiento --profile actualizador build
 docker compose up -d db
 if [ "${ENTRENAR:-0}" = "1" ]; then
   docker compose --profile entrenamiento run --rm entrenamiento
 fi
 docker compose up -d api tablero
+
+# 4. Actualización diaria automática: temporizador de systemd, 11:00 UTC = 6:00 hora de Colombia.
+cat > /etc/systemd/system/senal-actualizador.service <<'UNIT'
+[Unit]
+Description=Senal Temprana - trae y puntua los contratos nuevos de SECOP II
+After=docker.service
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/senal/app
+ExecStart=/usr/bin/docker compose --profile actualizador run --rm actualizador
+UNIT
+cat > /etc/systemd/system/senal-actualizador.timer <<'UNIT'
+[Unit]
+Description=Senal Temprana - actualizacion diaria
+[Timer]
+OnCalendar=*-*-* 11:00:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now senal-actualizador.timer
+# Correr una vez ahora para que la bandeja quede al día (si falla, no tumba el despliegue).
+docker compose --profile actualizador run --rm actualizador || echo "AVISO: la actualización inicial falló"
 docker compose ps
 echo "DESPLIEGUE LISTO"

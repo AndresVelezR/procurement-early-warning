@@ -6,6 +6,8 @@ COPY api/requirements.txt api/
 RUN pip install --no-cache-dir -r api/requirements.txt
 COPY comun/ comun/
 COPY api/ api/
+COPY actualizador/ actualizador/
+COPY pruebas/ pruebas/
 RUN useradd -m senal
 USER senal
 EXPOSE 8000

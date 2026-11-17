@@ -29,10 +29,21 @@ services:
     volumes: [modelos:/modelos]
     depends_on: {db: {condition: service_healthy}}
 
+  actualizador:
+    build: {context: ., dockerfile: api/Dockerfile}
+    profiles: [actualizador]           # lo corre cada madrugada un temporizador de systemd en el servidor
+    command: ["python", "actualizador/actualizar.py"]
+    environment:
+      DATABASE_URL: *db_url
+      AWS_DEFAULT_REGION: us-east-2
+    volumes: [modelos:/modelos:ro]
+    depends_on: {db: {condition: service_healthy}}
+
   api:
     build: {context: ., dockerfile: api/Dockerfile}
     environment:
       DATABASE_URL: *db_url
+      AWS_DEFAULT_REGION: us-east-2
     volumes: [modelos:/modelos:ro]     # solo lectura: la API nunca modifica el modelo
     ports: ["8000:8000"]
     depends_on: {db: {condition: service_healthy}}
