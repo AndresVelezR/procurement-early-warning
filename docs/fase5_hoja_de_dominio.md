@@ -19,6 +19,12 @@
    **operativo** (misma configuración, entrena 2021–2023, calibra con 2024, valida con 2025–2026) es el que puntúa.
 7. **Explicaciones en lenguaje claro y exploración "¿qué pesa en esta alerta?":** cambia plazo, oferentes o precio y
    recalcula. Útil para entender la alerta y revisar procesos parecidos antes de firmar; no es un efecto causal.
+8. **Mapa por departamento:** riesgo medio, tasa observada o alertas vigentes por departamento, con filtro por
+   región o por departamentos sueltos. Sirve para repartir auditorías en el territorio.
+9. **Tamaño de la desviación en bandas** (solo para leer; la etiqueta del modelo sigue siendo sí/no): Leve, Moderada,
+   Alta y Muy alta, según el % de valor y de plazo agregados. Se toma la más grave de las dos.
+10. **Acceso desde cualquier red:** HTTPS en el puerto 443 con contraseña (`https://<your-ip>.sslip.io`, usuario
+   `auditor`). Precios y cifras en formato colombiano (punto de miles, coma decimal).
 
 ## Resultados
 
@@ -94,6 +100,9 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
 | Temporizador systemd en el servidor | Lambda + EventBridge | La lógica ya vive en el contenedor de la API con el modelo cargado; un temporizador es lo más simple y auditable. En producción: EventBridge Scheduler + ECS. |
 | Carga idempotente (INSERT ... ON CONFLICT con traslape de 3 días) | Insertar solo lo nuevo | Si un día falla, el siguiente lo recupera sin duplicar. |
 | Ordenar por ID antes de entrenar | Confiar en el orden de Spark | LightGBM muestrea filas; sin orden fijo, dos corridas dan modelos levemente distintos. |
+| Bandas de tamaño: valor <10 %, 10–30 %, 30–45 %, ≥45 %; plazo <10 %, 10–30 %, 30–100 %, ≥100 % | Cambiar la etiqueta a "desviación grande" | El corte 45 % del valor marca la cercanía al tope legal del 50 % (Ley 80, art. 40), donde se amontonan los contratos (5.627 de 16.435 entre 45 % y 55 %); en plazo, ≥100 % es que se duplicó. Cambiar la etiqueta obligaría a reentrenar y reevaluar todo: las bandas informan sin tocar la evidencia. |
+| Acceso por HTTPS (Caddy + Let's Encrypt) con contraseña, dominio `<ip>.sslip.io` e IP fija | Abrir 8501 a internet / pedir a cada red que permita la IP | El 443 casi nunca está bloqueado (la red de la universidad bloqueaba 8501). La contraseña se guarda solo como hash bcrypt cifrado en SSM; la API sigue cerrada. sslip.io evita comprar un dominio para el piloto. |
+| Mapa con fondo blanco (sin teselas) | Mapa base de Carto/Mapbox | El mapa base pedía llave de API; para colorear departamentos no hace falta. Límites DANE simplificados (33 departamentos, nombres iguales a SECOP). |
 | Exploración "¿qué pesa en esta alerta?" rotulada como asociación | Presentarla como "si cambia X, baja el riesgo" | Después de la firma esas condiciones ya no se cambian, y el modelo aprende correlaciones: afirmar causalidad sería un error metodológico. Su uso honesto es explicar y revisar procesos parecidos antes de firmar. |
 
 ## Limitaciones
@@ -106,8 +115,11 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
   `--desde`).
 - **Sesgo de transparencia:** una entidad que registra sus adiciones con juicio parece más riesgosa que una que no
   registra. La etiqueta no mide tamaño: el tamaño se muestra aparte (% de valor y de plazo agregados).
-- Piloto: un solo servidor, sin HTTPS ni usuarios (el acceso se limita por IP). Para entregarlo a una entidad haría
-  falta autenticación, HTTPS, bitácora de consultas y una base administrada.
+- Piloto: un solo servidor y un solo usuario compartido (contraseña básica sobre HTTPS). Para entregarlo a una
+  entidad haría falta inicio de sesión con el directorio de la entidad (SSO), un dominio propio, bitácora de
+  consultas y una base administrada.
+- **Mapa:** los departamentos con pocos contratos tienen cifras inestables (la tabla muestra cuántos hay); los
+  contratos con departamento "No Definido" se cuentan pero no se pintan.
 - Buscar por enlace del proceso tarda ~13 s (la búsqueda por URL de datos.gov.co es lenta); por ID, ~1 s.
 
 ## 3 preguntas que te haría el jurado

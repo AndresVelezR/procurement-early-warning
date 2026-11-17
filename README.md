@@ -40,9 +40,12 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 
 ```bash
 ./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
-./infra/probar_app.sh     # 14 pruebas de humo
+./infra/probar_app.sh     # 16 pruebas de humo (17 si el acceso HTTPS está activo)
 ./infra/apagar_app.sh     # apaga para no gastar créditos
 ```
+
+**Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
+(Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
 ## Estructura
 
@@ -71,6 +74,8 @@ FECHA_CORTE=2026-11-16 ./infra/03_lanzar_ingesta.sh
 ./infra/07_app_permisos.sh                    # rol y firewall del servidor de la app
 ./infra/10_app_en_linea.sh                    # permisos para la operación en vivo
 ./infra/08_desplegar_app.sh                   # crea el servidor, entrena y levanta API y tablero
+./infra/11_acceso_publico.sh                  # IP fija, puertos 80/443 y permiso para leer el hash de la clave
+./infra/12_clave_tablero.sh                   # la escribe el dueño: guarda solo el hash y activa HTTPS
 ```
 
 Prueba local con datos sintéticos (sin AWS):
