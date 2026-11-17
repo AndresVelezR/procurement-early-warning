@@ -99,7 +99,7 @@ def filtros():
 COLS_LISTA = """id_contrato, nombre_entidad, nit_entidad, tipo_de_contrato, modalidad_de_contratacion, departamento,
                 anio_firma, fecha_de_firma, precio_base, duracion_pactada_dias, riesgo, percentil_en_anio,
                 motivo_1, motivo_2, motivo_3, censurado, y, origen, llegada, ya_desviado, fecha_desviacion,
-                n_adiciones_valor, dias_adicionados, pct_valor_adicionado, pct_plazo_adicionado"""
+                n_adiciones_valor, dias_adicionados, pct_valor_adicionado, pct_plazo_adicionado, tamano"""
 
 
 def _filtros_sql(anio, tipo, departamento, solo_vigentes, estado=None):
@@ -178,6 +178,24 @@ def entidad(nit: str):
 @app.get("/departamentos")
 def departamentos():
     return consulta("SELECT * FROM resumen_departamentos ORDER BY riesgo_medio DESC")
+
+
+@app.get("/territorio")
+def territorio(anio: Optional[int] = None, tipo: Optional[str] = None):
+    """Resumen por departamento para el mapa: riesgo estimado, desviación real de los terminados y, de los que aún
+    están en ejecución, cuántos tienen riesgo alto y cuántos ya se desviaron."""
+    where, p = _filtros_sql(anio, tipo, None, False)
+    return consulta(f"""
+        SELECT departamento, count(*) AS contratos, avg(riesgo) AS riesgo_medio,
+               avg(y) FILTER (WHERE censurado = 0) AS tasa_observada,
+               count(*) FILTER (WHERE censurado = 0) AS terminados,
+               count(*) FILTER (WHERE riesgo >= 0.5) AS riesgo_alto,
+               count(*) FILTER (WHERE censurado = 1) AS vigentes,
+               count(*) FILTER (WHERE censurado = 1 AND riesgo >= 0.5 AND NOT ya_desviado) AS alertas_vigentes,
+               avg(CASE WHEN ya_desviado THEN 1.0 ELSE 0.0 END) FILTER (WHERE censurado = 1) AS vigentes_ya_desviados,
+               count(*) FILTER (WHERE tamano = 'Muy alta') AS desviaciones_muy_altas,
+               sum(precio_base) AS precio_base_total
+        FROM v_contratos WHERE {where} GROUP BY departamento ORDER BY contratos DESC""", **p)
 
 
 # ------------------------------------------------------------------ consulta EN VIVO
@@ -270,7 +288,9 @@ def seguimiento_en_vivo():
                         count(*) FILTER (WHERE pct_valor_adicionado >= 0.45) AS cerca_tope_legal,
                         percentile_cont(0.5) WITHIN GROUP (ORDER BY pct_plazo_adicionado) AS mediana_plazo
                  FROM v_contratos WHERE ya_desviado""")
-    return {"vigentes_y_nuevos": base, "top10_por_riesgo": top, "por_franja": franjas, "tamano_desviaciones": tam,
+    bandas = consulta("""SELECT tamano, count(*) AS contratos FROM v_contratos WHERE ya_desviado GROUP BY tamano
+                         ORDER BY array_position(ARRAY['Leve','Moderada','Alta','Muy alta','Sin medir'], tamano)""")
+    return {"por_tamano": bandas, "vigentes_y_nuevos": base, "top10_por_riesgo": top, "por_franja": franjas, "tamano_desviaciones": tam,
             "nota": "Estos contratos aún no terminan: la tasa sube a medida que pasan los meses."}
 
 
