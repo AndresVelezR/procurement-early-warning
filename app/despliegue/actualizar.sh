@@ -24,6 +24,9 @@ docker compose --profile entrenamiento --profile actualizador build
 docker compose up -d db
 if [ "${ENTRENAR:-0}" = "1" ]; then
   docker compose --profile entrenamiento run --rm entrenamiento
+  # Costo-beneficio frente a la regresión logística, con el modelo recién elegido (no tumba el despliegue si falla).
+  docker compose --profile entrenamiento run --rm entrenamiento python modelo/costo_beneficio.py \
+    || echo "AVISO: no se pudo medir el costo-beneficio"
 fi
 docker compose up -d api tablero
 # Acceso público por HTTPS con contraseña (solo si el dueño ya creó la contraseña). El hash no va al registro.
