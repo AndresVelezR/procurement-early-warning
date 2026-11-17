@@ -23,6 +23,11 @@ def _pct(x):
     return f"{100 * x:.0f} %"
 
 
+def _num(x, dec=0):
+    """Número con formato colombiano: punto de miles y coma decimal (1.234.567,8)."""
+    return f"{x:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def frase(var: str, fila: dict, p0: float) -> str:
     v = fila.get(var)
     nulo = v is None or (isinstance(v, float) and math.isnan(v))
@@ -43,9 +48,9 @@ def frase(var: str, fila: dict, p0: float) -> str:
                      "dias_publicacion_a_adjudicacion": "No hay fecha de adjudicación registrada."}
         return faltantes.get(var, f"Dato no reportado: {var.replace('_', ' ')}.")
     if var == "log_precio_base":
-        return f"Precio base de $ {math.expm1(v) / 1e6:,.0f} millones."
+        return f"Precio base de $ {_num(math.expm1(v))} ({_num(math.expm1(v) / 1e6)} millones de pesos)."
     if var == "duracion_pactada_dias":
-        return f"Plazo pactado de {v:,.0f} días (~{v / 30:.0f} meses)."
+        return f"Plazo pactado de {_num(v)} días (~{_num(v / 30)} meses)."
     if var == "descuento_adjudicacion":
         return (f"Se adjudicó con {_pct(v)} de descuento frente al precio base." if v > 0.005
                 else "Se adjudicó prácticamente por el precio base (sin descuento).")

@@ -22,7 +22,10 @@ df = pd.DataFrame({
     "nit_entidad": [str(800000000 + i % 300) for i in range(n)], "documento_proveedor": [f"h{i % 3000}" for i in range(n)],
     "fecha_de_firma": pd.to_datetime([f"{a}-{rng.integers(1, 11 if a == 2026 else 13):02d}-15" for a in anio]),
     "anio_firma": anio, "tipo_de_contrato": tipos,
-    "departamento": rng.choice(["Antioquia", "Bogotá D.C.", "Valle del Cauca", "Nariño", "Chocó"], n),
+    # Nombres reales de SECOP (los mismos del mapa del tablero), con algo de "No Definido".
+    "departamento": rng.choice(["Antioquia", "Distrito Capital de Bogotá", "Valle del Cauca", "Nariño", "Chocó", "Atlántico",
+                                "Bolívar", "Santander", "Meta", "Amazonas", "Cauca", "Boyacá", "La Guajira", "Huila",
+                                "San Andrés, Providencia y Santa Catalina", "No Definido"], n),
 })
 for c in CATEGORICAS:
     if c not in df:
