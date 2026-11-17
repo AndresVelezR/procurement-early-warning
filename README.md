@@ -26,6 +26,19 @@ S3  refined/   1 fila por contrato: etiqueta, variables conocidas al firmar, his
 
 Todo corre en AWS (cuenta Do the Thing, us-east-2). Los datos reales nunca se descargan al portátil.
 
+**Operación en vivo:** cada madrugada (6:00, hora de Colombia) un temporizador trae de datos.gov.co los contratos firmados
+el día anterior y los puntúa (Bandeja de hoy). Cualquier contrato se consulta en vivo por su ID o enlace de SECOP, con el
+mismo código de variables del entrenamiento (paridad verificada: 100 % en 1.000 contratos). Incluye simulador
+"¿qué pasaría si…?" y monitoreo con contratos de 2025–2026 ya terminados.
+
+## Uso diario (un comando cada uno)
+
+```bash
+./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
+./infra/probar_app.sh     # 12 pruebas de humo
+./infra/apagar_app.sh     # apaga para no gastar créditos
+```
+
 ## Estructura
 
 | Carpeta | Qué hay |
@@ -36,7 +49,8 @@ Todo corre en AWS (cuenta Do the Thing, us-east-2). Los datos reales nunca se de
 | `app/comun/` | Definición única de variables (la comparten entrenamiento y API). |
 | `app/modelo/` | Entrenamiento, evaluación, calibración, SHAP y carga a PostgreSQL. |
 | `app/api/`, `app/tablero/` | FastAPI y Streamlit. |
-| `app/pruebas/` | Generador de datos sintéticos para probar el flujo sin datos reales. |
+| `app/pruebas/` | Datos sintéticos para probar sin datos reales y prueba de paridad en línea vs Spark. |
+| `app/actualizador/` | Actualización diaria desde datos.gov.co. |
 | `docs/` | Fichas de perfilamiento, reportes de cada zona y una hoja de dominio por fase. |
 
 ## Reproducir
@@ -50,6 +64,7 @@ FECHA_CORTE=2026-11-16 ./infra/03_lanzar_ingesta.sh
 ./infra/05_correr_spark.sh spark/trusted.py senal-temprana-<AWS_ACCOUNT_ID> 2026-11-16
 ./infra/05_correr_spark.sh spark/refined.py senal-temprana-<AWS_ACCOUNT_ID> 2026-11-16
 ./infra/07_app_permisos.sh                    # rol y firewall del servidor de la app
+./infra/10_app_en_linea.sh                    # permisos para la operación en vivo
 ./infra/08_desplegar_app.sh                   # crea el servidor, entrena y levanta API y tablero
 ```
 
