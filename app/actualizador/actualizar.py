@@ -98,7 +98,11 @@ with motor.connect() as cx:
         fichas.append({**ficha, "documento_proveedor": prov, "contrato": c, "proceso": proc})
 
 if not filas:
-    log("Nada nuevo.")
+    with motor.begin() as cx:   # igual deja constancia: el tablero muestra que la revisión diaria sí corrió
+        cx.execute(text("INSERT INTO actualizaciones (tipo, desde, contratos_nuevos, detalle) VALUES "
+                        "('diaria', :d, 0, CAST(:j AS jsonb))"),
+                   {"d": desde, "j": json.dumps({"desde": desde, "segundos": round(time.time() - t0, 1)})})
+    log("ACTUALIZACIÓN LISTA: nada nuevo en SECOP II desde la última carga.")
     sys.exit(0)
 
 # 3. Puntuar con el modelo desplegado (mismo módulo que la API).

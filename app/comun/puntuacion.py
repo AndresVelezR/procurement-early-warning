@@ -10,7 +10,7 @@ def puntuar(filas: list[dict], paquete: dict) -> list[dict]:
     """filas: dicts con las variables crudas + historial (prov_/ent_ contratos_previos y desviaciones_previas)."""
     df = pd.DataFrame(filas)
     for c in ("prov_contratos_previos", "prov_desviaciones_previas", "ent_contratos_previos", "ent_desviaciones_previas"):
-        df[c] = pd.to_numeric(df.get(c, 0), errors="coerce").fillna(0)
+        df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0) if c in df else 0
     df = agregar_tasas_historicas(df, paquete["p0"])
     X = a_matriz(df, paquete["categorias"])
     crudo = paquete["modelo"].predict_proba(X)[:, 1]
