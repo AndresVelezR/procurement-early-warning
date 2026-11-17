@@ -7,8 +7,12 @@ Lee refined (S3), entrena y compara:
   3. Regla: entidad       -> ordenar por la tasa histórica de la entidad (línea base de la propuesta).
   4. Regresión logística  -> modelo lineal e interpretable.
   5. LightGBM             -> árboles potenciados por gradiente (el estado del arte en datos tabulares).
-Partición temporal: entrena 2021-2022, elige hiperparámetros con 2023, evalúa UNA vez en 2024.
-El modelo desplegado es exactamente el evaluado (entrenado con 2021-2022), calibrado con 2023.
+Partición temporal: entrena 2021-2022, elige hiperparámetros con 2023, evalúa UNA vez en 2024 (MODELO DE EVALUACIÓN:
+la evidencia de que el método funciona).
+
+MODELO OPERATIVO (el que se despliega): misma configuración elegida arriba, reentrenada con 2021-2023; 2024 decide
+cuántos árboles y calibra; 2025-2026 (contratos ya terminados) lo valida fuera de tiempo. Es la práctica estándar:
+primero se demuestra el método con una prueba intocada y luego se reentrena con los datos más recientes.
 
 Salidas: /modelos/ (volumen compartido con la API) y s3://<bucket>/artifacts/modelos/fecha_corte=<f>/
 """
@@ -172,16 +176,42 @@ if len(mon) > 500 and mon["y"].nunique() == 2:
     log(f"MONITOREO {monitoreo['anios']} n={len(mon)}: PR-AUC={g['pr_auc']:.3f} P@10%={g['precision_top10']:.3f} "
         f"tasa base={g['tasa_base']:.3f}")
 
+# Monitoreo comparable: los "terminados" de 2025 son sobre todo contratos cortos (los largos aún no terminan).
+# Para saber si la tasa de desviación subió de verdad, se compara contra 2024 con la MISMA regla un año antes:
+# firmados en 2024 y con fin pactado antes del 18-ago-2025 (en vez del 18-ago-2026).
+def tramo_duracion(d):
+    return pd.cut(d, [0, 90, 180, 365, 1e9], labels=["≤ 3 meses", "3–6 meses", "6–12 meses", "> 12 meses"])
+
+limite = pd.Timestamp(FECHA) - pd.Timedelta(days=90)          # el mismo límite de censura de refined.py
+fin = pd.to_datetime(df["fin_pactado"])
+anio = df["anio_firma"]
+comparable = {
+    "2024 · misma regla un año antes": df[(anio == 2024) & (fin < limite - pd.DateOffset(years=1))],
+    "2025 · terminados": df[(anio == 2025) & (fin < limite)],
+}
+monitoreo_comparable = []
+for nombre, g in comparable.items():
+    fila = {"grupo": nombre, "n": int(len(g)), "tasa": float(g["y"].mean()) if len(g) else None,
+            "tasa_adicion": float(g["y_adicion"].mean()) if len(g) else None,
+            "tasa_prorroga": float(g["y_prorroga"].mean()) if len(g) else None,
+            "duracion_mediana": float(g["duracion_pactada_dias"].median()) if len(g) else None, "por_tramo": []}
+    for tr, h in g.groupby(tramo_duracion(g["duracion_pactada_dias"]), observed=True):
+        fila["por_tramo"].append({"tramo": str(tr), "n": int(len(h)), "tasa": float(h["y"].mean())})
+    monitoreo_comparable.append(fila)
+    log(f"COMPARABLE {nombre}: n={fila['n']} tasa={fila['tasa']:.3f} (adición {fila['tasa_adicion']:.3f}, "
+        f"prórroga {fila['tasa_prorroga']:.3f}) duración mediana={fila['duracion_mediana']:.0f} días "
+        + " | ".join(f"{x['tramo']}: {x['tasa']:.3f} (n={x['n']})" for x in fila["por_tramo"]))
+
 # Curva de precisión según cuántos contratos se auditan (la decisión de negocio).
 fracs = np.linspace(0.01, 0.5, 50)
 curva_k = {n: [precision_en_k(yp, puntajes_prueba[n], f)[0] for f in fracs]
            for n in ("Azar", "Regla: historial de la entidad", "Regresión logística", "LightGBM")}
 
 # ------------------------------------------------------------------ SHAP
-def contribuciones(X):
-    # Valores SHAP exactos de árboles (TreeSHAP) calculados por LightGBM con los árboles del modelo elegido.
+def contribuciones(X, modelo=None):
+    # Valores SHAP exactos de árboles (TreeSHAP) calculados por LightGBM con los árboles del modelo.
     # Última columna = valor esperado (se descarta). Unidades: log-odds.
-    return mejor_gbm.predict(X, pred_contrib=True)[:, :-1]
+    return (modelo or mejor_gbm).predict(X, pred_contrib=True)[:, :-1]
 
 
 sv_prueba = contribuciones(Xp)
@@ -214,10 +244,77 @@ plt.figure(figsize=(5, 5)); plt.plot([0, 1], [0, 1], "--", color="grey")
 plt.plot(cal["pred"], cal["y"], "o-"); plt.xlabel("Probabilidad predicha"); plt.ylabel("Frecuencia observada")
 plt.title("Calibración · prueba 2024"); plt.tight_layout(); plt.savefig(SALIDA / "figuras/calibracion.png", dpi=130); plt.close()
 
-# ------------------------------------------------------------------ puntuar todos los contratos del alcance
-Xt = a_matriz(todo, categorias)
-crudo = mejor_gbm.predict_proba(Xt)[:, 1]
-sv_todo = contribuciones(Xt)
+# ------------------------------------------------------------------ MODELO OPERATIVO (el desplegado)
+base_ev = {**{k: v for k, v in mejores_params.items() if k != "n_estimators"}, "n_estimators": 3000}
+ent_op = df[df.conjunto.isin(["entrenamiento", "validacion"])].reset_index(drop=True)
+cal_op = df[df.conjunto == "prueba"].reset_index(drop=True)
+val_op = df[df.conjunto == "monitoreo"].reset_index(drop=True)
+p0_op = float(ent_op["y"].mean())
+ent_op, cal_op, val_op = (agregar_tasas_historicas(x, p0_op) for x in (ent_op, cal_op, val_op))
+categorias_op = {c: sorted(ent_op[c].dropna().astype(str).unique().tolist()) for c in CATEGORICAS}
+Xeo, Xco = a_matriz(ent_op, categorias_op), a_matriz(cal_op, categorias_op)
+gbm_op = lgb.LGBMClassifier(**base_ev).fit(Xeo, ent_op["y"].values, eval_set=[(Xco, cal_op["y"].values)],
+                                           callbacks=[lgb.early_stopping(150, verbose=False)])
+calibrador_op = IsotonicRegression(out_of_bounds="clip").fit(gbm_op.predict_proba(Xco)[:, 1], cal_op["y"].values)
+log(f"OPERATIVO: entrena 2021-2023 (n={len(ent_op)}), {gbm_op.best_iteration_} árboles (freno y calibración con 2024)")
+operativo = {"entrena": "2021-2023", "n_entrenamiento": int(len(ent_op)), "calibra": "2024",
+             "arboles": int(gbm_op.best_iteration_), "tasa_base_entrenamiento": p0_op}
+if len(val_op) > 500 and val_op["y"].nunique() == 2:
+    Xvo, yvo = a_matriz(val_op, categorias_op), val_op["y"].values
+    tasa_tipo_op = ent_op.groupby("tipo_de_contrato")["y"].mean()
+    s_op = calibrador_op.predict(gbm_op.predict_proba(Xvo)[:, 1])
+    s_ev = calibrador.predict(mejor_gbm.predict_proba(a_matriz(mon, categorias))[:, 1])
+    operativo["validacion"] = {
+        "n": int(len(val_op)), "anios": sorted(val_op["anio_firma"].unique().tolist()),
+        "tabla": [metricas(yvo, rng.random(len(yvo)), "Azar"),
+                  metricas(yvo, val_op["tipo_de_contrato"].map(tasa_tipo_op).fillna(p0_op).values, "Regla: tipo de contrato"),
+                  metricas(yvo, val_op["ent_tasa_hist"].values, "Regla: historial de la entidad"),
+                  metricas(yvo, gbm_op.predict_proba(Xvo)[:, 1], "LightGBM operativo (2021-2023)"),
+                  metricas(mon["y"].values, s_ev, "LightGBM de evaluación (2021-2022)")],
+        "brier_operativo": float(brier_score_loss(yvo, s_op)), "brier_evaluacion": float(brier_score_loss(mon["y"].values, s_ev)),
+        "calibracion": [{"franja": str(b), "n": int(len(g)), "predicho": float(g["p"].mean()), "observado": float(g["y"].mean())}
+                        for b, g in pd.DataFrame({"p": s_op, "y": yvo}).groupby(
+                            pd.cut(s_op, [0, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0], include_lowest=True), observed=True)]}
+    g = operativo["validacion"]["tabla"][3]
+    log(f"OPERATIVO validación {operativo['validacion']['anios']} n={len(val_op)}: PR-AUC={g['pr_auc']:.3f} "
+        f"P@10%={g['precision_top10']:.3f} (evaluación: {operativo['validacion']['tabla'][4]['precision_top10']:.3f}) "
+        f"Brier={operativo['validacion']['brier_operativo']:.4f}")
+# Recalibración reciente: la tasa de desviación subió de verdad en 2025 (ver monitoreo comparable), así que las
+# probabilidades calibradas con 2024 quedan bajas. Se recalibra con los contratos firmados en el 1.er semestre de 2025
+# que ya terminaron y se COMPRUEBA con los firmados desde julio de 2025 (que no se usaron para recalibrar).
+# El orden del ranking no cambia (la calibración isotónica es monótona); solo cambia lo que significa cada número.
+firma_v = pd.to_datetime(val_op["fecha_de_firma"])
+rc, rp = val_op[firma_v < "2025-07-01"], val_op[firma_v >= "2025-07-01"]
+calibrador_final, operativo["calibracion_usada"] = calibrador_op, "2024"
+if len(rc) > 2000 and len(rp) > 2000:
+    s_rc = gbm_op.predict_proba(a_matriz(rc, categorias_op))[:, 1]
+    s_rp = gbm_op.predict_proba(a_matriz(rp, categorias_op))[:, 1]
+    cal_reciente = IsotonicRegression(out_of_bounds="clip").fit(s_rc, rc["y"].values)
+    b24, brec = (float(brier_score_loss(rp["y"].values, c.predict(s_rp))) for c in (calibrador_op, cal_reciente))
+    tabla_cal = []
+    for nombre, c in (("calibrado con 2024", calibrador_op), ("recalibrado con 2025-S1", cal_reciente)):
+        sp = c.predict(s_rp)
+        for b, g in pd.DataFrame({"p": sp, "y": rp["y"].values}).groupby(
+                pd.cut(sp, [0, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0], include_lowest=True), observed=True):
+            tabla_cal.append({"calibracion": nombre, "franja": str(b), "n": int(len(g)),
+                              "predicho": float(g["p"].mean()), "observado": float(g["y"].mean())})
+    operativo["recalibracion"] = {"calibra_con": f"firmados 2025-S1 ya terminados (n={len(rc)})",
+                                  "comprueba_con": f"firmados desde 2025-07 ya terminados (n={len(rp)})",
+                                  "brier_calibrado_2024": b24, "brier_recalibrado": brec, "tabla": tabla_cal,
+                                  "tasa_comprobacion": float(rp["y"].mean())}
+    log(f"RECALIBRACIÓN: Brier en comprobación {b24:.4f} (2024) -> {brec:.4f} (2025-S1)")
+    if brec < b24:
+        calibrador_final, operativo["calibracion_usada"] = cal_reciente, "2025-S1"
+importancia = (pd.DataFrame({"variable": VARIABLES,
+                             "importancia_shap": np.abs(contribuciones(Xco, gbm_op)).mean(axis=0)})
+               .assign(nombre=lambda d: d.variable.map(NOMBRES_LEGIBLES))
+               .sort_values("importancia_shap", ascending=False))
+
+# ------------------------------------------------------------------ puntuar todos los contratos con el OPERATIVO
+todo = agregar_tasas_historicas(todo, p0_op)
+Xt = a_matriz(todo, categorias_op)
+crudo = gbm_op.predict_proba(Xt)[:, 1]
+sv_todo = contribuciones(Xt, gbm_op)
 punt = todo[["id_contrato", "proceso_de_compra", "nombre_entidad", "nit_entidad", "documento_proveedor",
              "tipo_de_contrato", "modalidad_de_contratacion", "departamento", "orden", "sector",
              "fecha_de_firma", "fin_pactado", "anio_firma", "conjunto", "censurado", "y", "y_adicion", "y_prorroga",
@@ -225,14 +322,14 @@ punt = todo[["id_contrato", "proceso_de_compra", "nombre_entidad", "nit_entidad"
              "oferente_unico", "ent_tasa_hist", "prov_tasa_hist", "prov_contratos_previos",
              "ent_contratos_previos"]].copy()
 punt["precio_base"] = np.expm1(punt.pop("log_precio_base"))
-punt["riesgo"] = calibrador.predict(crudo)
+punt["riesgo"] = calibrador_final.predict(crudo)
 punt["puntaje_crudo"] = crudo
 punt["percentil_en_anio"] = punt.groupby("anio_firma")["puntaje_crudo"].rank(pct=True)
 # Motivos en lenguaje claro, con el valor real de cada contrato (comun/explicaciones.py, el mismo de la API).
-filas_txt = todo.reindex(columns=VARIABLES + ["prov_contratos_previos", "prov_desviaciones_previas",
-                                             "ent_contratos_previos", "ent_desviaciones_previas"]).astype(object)
+filas_txt = todo.reindex(columns=list(dict.fromkeys(VARIABLES + ["prov_contratos_previos", "prov_desviaciones_previas",
+                                             "ent_contratos_previos", "ent_desviaciones_previas"]))).astype(object)
 filas_txt = filas_txt.where(filas_txt.notna(), None).to_dict("records")
-motivos = [explicar(sv_todo[i], VARIABLES, filas_txt[i], p0, 3) for i in range(len(punt))]
+motivos = [explicar(sv_todo[i], VARIABLES, filas_txt[i], p0_op, 3) for i in range(len(punt))]
 for j in range(3):
     punt[f"motivo_{j+1}"] = [m[j] if len(m) > j else None for m in motivos]
 variables_df = todo[["id_contrato"] + VARIABLES + ["prov_desviaciones_previas", "ent_desviaciones_previas"]].copy()
@@ -244,6 +341,7 @@ resultado = {
     "fecha_corte": FECHA, "filas": {"entrenamiento": len(ent), "validacion": len(val), "prueba": len(pru)},
     "tasa_base_entrenamiento": p0, "logistica_C": mejor_C, "lightgbm_params": mejores_params,
     "prueba_2024": tabla, "brier_lightgbm": brier, "por_tipo_lightgbm": por_tipo, "monitoreo": monitoreo,
+    "monitoreo_comparable": monitoreo_comparable, "operativo": operativo,
     "curva_k": {"fracciones": fracs.tolist(), **curva_k},
 }
 (SALIDA / "metricas.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=1))
@@ -251,8 +349,10 @@ importancia.to_csv(SALIDA / "importancia_shap.csv", index=False)
 punt.to_parquet(SALIDA / "puntajes.parquet", index=False)
 contrib.to_parquet(SALIDA / "contribuciones_shap.parquet", index=False)
 variables_df.to_parquet(SALIDA / "variables.parquet", index=False)
+joblib.dump({"modelo": gbm_op, "calibrador": calibrador_final, "categorias": categorias_op, "p0": p0_op,
+             "variables": VARIABLES, "fecha_corte": FECHA, "tipo": "operativo 2021-2023"}, SALIDA / "modelo.joblib")
 joblib.dump({"modelo": mejor_gbm, "calibrador": calibrador, "categorias": categorias, "p0": p0,
-             "variables": VARIABLES, "fecha_corte": FECHA}, SALIDA / "modelo.joblib")
+             "variables": VARIABLES, "fecha_corte": FECHA, "tipo": "evaluación 2021-2022"}, SALIDA / "modelo_evaluacion.joblib")
 
 if os.environ.get("SUBIR_S3", "1") == "1":
     s3 = boto3.client("s3")

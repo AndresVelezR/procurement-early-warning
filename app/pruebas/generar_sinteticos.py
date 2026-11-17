@@ -15,12 +15,12 @@ from comun.caracteristicas import CATEGORICAS, NUMERICAS  # noqa: E402
 salida, n = Path(sys.argv[1]), int(sys.argv[2]) if len(sys.argv) > 2 else 20_000
 rng = np.random.default_rng(0)
 tipos = rng.choice(["Obra", "Interventoría", "Consultoría", "Suministros", "Compraventa"], n, p=[.17, .04, .03, .42, .34])
-anio = rng.choice([2021, 2022, 2023, 2024], n)
+anio = rng.choice([2021, 2022, 2023, 2024, 2025, 2026], n, p=[.18, .18, .18, .18, .18, .10])
 df = pd.DataFrame({
     "id_contrato": [f"CO1.PCCNTR.{i}" for i in range(n)], "proceso_de_compra": [f"CO1.BDOS.{i}" for i in range(n)],
     "notice_uid": [f"CO1.NTC.{i}" for i in range(n)], "nombre_entidad": [f"Entidad {i % 300}" for i in range(n)],
     "nit_entidad": [str(800000000 + i % 300) for i in range(n)], "documento_proveedor": [f"h{i % 3000}" for i in range(n)],
-    "fecha_de_firma": pd.to_datetime([f"{a}-{rng.integers(1, 13):02d}-15" for a in anio]),
+    "fecha_de_firma": pd.to_datetime([f"{a}-{rng.integers(1, 11 if a == 2026 else 13):02d}-15" for a in anio]),
     "anio_firma": anio, "tipo_de_contrato": tipos,
     "departamento": rng.choice(["Antioquia", "Bogotá D.C.", "Valle del Cauca", "Nariño", "Chocó"], n),
 })
@@ -45,9 +45,10 @@ for p in ("prov", "ent"):
     df[f"{p}_desviaciones_previas"] = np.floor(df[f"{p}_contratos_previos"] * rng.uniform(0, .4, n))
 df["fecha_de_fin_del_contrato"] = df.fecha_de_firma + pd.to_timedelta(df.duracion_pactada_dias, unit="D")
 df["fin_pactado"] = df.fecha_de_fin_del_contrato
-df["censurado"] = ((anio == 2024) & (rng.random(n) < 0.02)).astype(int)
+# Mismo criterio que refined.py con fecha de corte 2026-11-16: censurado si el fin pactado es posterior al límite.
+df["censurado"] = (df.fin_pactado >= pd.Timestamp("2026-08-18")).astype(int)
 df["tiene_proceso"] = 1
-df["conjunto"] = np.select([anio <= 2022, anio == 2023], ["entrenamiento", "validacion"], "prueba")
+df["conjunto"] = np.select([anio <= 2022, anio == 2023, anio == 2024], ["entrenamiento", "validacion", "prueba"], "monitoreo")
 salida.mkdir(parents=True, exist_ok=True)
 df.to_parquet(salida, partition_cols=["conjunto"], index=False)
 print(f"{n} filas sintéticas en {salida} · tasa y = {df.y.mean():.3f}")
