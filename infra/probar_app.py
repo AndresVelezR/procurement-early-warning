@@ -33,8 +33,8 @@ def prueba(nombre, f):
 
 def salud():
     n = get(f"{API}/salud")["contratos_puntuados"]
-    assert n == 157502, n
-    return f"{n:,} contratos"
+    assert n >= 250913, n
+    return f"{n:,} contratos (2021 a hoy)"
 
 
 def metricas():
@@ -54,8 +54,8 @@ def ranking():
 def ficha():
     idc = get(f"{API}/ranking?limite=1")[0]["id_contrato"]
     d = get(f"{API}/contratos/{idc}")
-    assert len(d["contribuciones"]) == 35
-    return f"{idc} con 35 contribuciones SHAP"
+    assert len(d["contribuciones"]) == 35 and d["contrato"]["motivo_1"]
+    return f"{idc}: «{d['contrato']['motivo_1'][:60]}…»"
 
 
 def no_existe():
@@ -73,6 +73,35 @@ def puntuar():
     return f"riesgo {d['riesgo']:.2f}; motivos: {', '.join(d['motivos'])}"
 
 
+def bandeja():
+    d = get(f"{API}/bandeja?dias=7&limite=20")
+    s = [x["riesgo"] for x in d["contratos"]]
+    assert d["resumen"]["firmados"] > 0 and s == sorted(s, reverse=True)
+    return f"{d['resumen']['firmados']:,} firmados en 7 días, {d['resumen']['riesgo_alto']:,} con riesgo alto"
+
+
+def frescura():
+    d = get(f"{API}/frescura")
+    assert d["ultima_actualizacion"] and d["contratos_vigentes"] > 0
+    return (f"última firma {str(d['ultima_firma'])[:10]}, revisión {d['ultima_actualizacion']['tipo']} "
+            f"{str(d['ultima_actualizacion']['ejecutada'])[:16]}, {d['contratos_vigentes']:,} vigentes")
+
+
+def consulta_en_vivo():
+    idc = get(f"{API}/bandeja?dias=7&limite=1")["contratos"][0]["id_contrato"]
+    d = get(f"{API}/consultar?ref={idc}")
+    r = d["resultados"][0]
+    assert 0 <= r["riesgo"] <= 1 and r["motivos_sube"]
+    return f"{idc} traído de SECOP ahora: riesgo {r['riesgo']:.2f}"
+
+
+def simulador():
+    idc = get(f"{API}/ranking?anio=2024&limite=1")[0]["id_contrato"]
+    d = get(f"{API}/simular", {"id_contrato": idc, "cambios": {"proveedores_unicos_con": 5, "duracion_pactada_dias": 90}})
+    assert 0 <= d["riesgo_simulado"] <= 1
+    return f"riesgo {d['riesgo_actual']:.2f} → {d['riesgo_simulado']:.2f} con 5 oferentes y 90 días"
+
+
 def base_cerrada():
     s = socket.socket()
     s.settimeout(4)
@@ -88,6 +117,10 @@ prueba("Modelo supera a las reglas y al azar (2024)", metricas)
 prueba("Ranking ordenado de mayor a menor riesgo", ranking)
 prueba("Ficha de contrato con explicación", ficha)
 prueba("Contrato inexistente", no_existe)
+prueba("Bandeja de los últimos 7 días", bandeja)
+prueba("Frescura de los datos", frescura)
+prueba("Consulta EN VIVO a SECOP II", consulta_en_vivo)
+prueba("Simulador ¿qué pasaría si…?", simulador)
 prueba("Puntuar un contrato nuevo (POST /puntuar)", puntuar)
 prueba("La base de datos NO es accesible desde internet", base_cerrada)
 print("\nTODO OK" if fallas == 0 else f"\n{fallas} prueba(s) fallaron")
