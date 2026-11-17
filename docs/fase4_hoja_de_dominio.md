@@ -46,8 +46,10 @@ S3 refined/ ──► [entrenamiento] ──► /modelos (volumen) ──► [ap
 
 ## 3 preguntas que te haría el jurado
 
-1. **"¿Cómo garantizan que lo que predice la API es lo mismo que evaluaron?"** → El modelo desplegado es exactamente
-   el evaluado en 2024 (el mismo archivo), y la API transforma las variables con el mismo módulo del entrenamiento.
+1. **"¿Cómo garantizan que lo que predice la API es lo mismo que evaluaron?"** → La API transforma las variables con
+   el mismo módulo del entrenamiento, y la consulta en vivo se comprobó con la prueba de paridad (100 % en 31
+   variables). Desde la fase 5 el modelo en servicio es el operativo (2021–2023), validado en 2025–2026 antes de
+   desplegarse; el de evaluación (2024) se conserva como evidencia en `modelo_evaluacion.joblib`.
 2. **"¿Qué pasa si se cae el servidor?"** → Nada se pierde: datos y artefactos del modelo están en S3. Un
    `08_desplegar_app.sh` en una máquina nueva reconstruye todo.
 3. **"¿Es seguro?"** → Base sin puerto público, firewall con una sola IP, sin llaves SSH ni de acceso, rol con

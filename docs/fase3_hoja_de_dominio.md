@@ -6,8 +6,9 @@
    (44.398), evalúa **una sola vez** con 2024 (43.748). Simula usar el pasado para predecir el futuro.
 2. **Cinco competidores:** azar, regla por tipo de contrato, regla por historial de la entidad (la línea base de la
    propuesta), regresión logística y LightGBM.
-3. **LightGBM** (63 hojas, mínimo 200 contratos por hoja, 292 árboles con freno temprano) fue el mejor en 2023 y es el
-   desplegado: **exactamente el mismo modelo evaluado** en 2024.
+3. **LightGBM** (63 hojas, mínimo 200 contratos por hoja, 292 árboles con freno temprano) fue el mejor en 2023 y se
+   evaluó **una sola vez** en 2024 (modelo de evaluación). En la fase 5, con la misma configuración, se reentrenó
+   un **modelo operativo** con 2021–2023 (calibra con 2024, valida con 2025–2026): es el que hoy puntúa.
 4. **Calibración isotónica** con 2023: el puntaje se vuelve una probabilidad honesta.
 5. **SHAP:** importancia global y los 3 motivos principales de cada contrato.
 
@@ -19,7 +20,7 @@
 | Regla: tipo de contrato | 0,302 | 0,621 | 47,2 % | 41,4 % | 1,9× |
 | Regla: historial de la entidad | 0,331 | 0,640 | 42,2 % | 40,5 % | 1,9× |
 | Regresión logística | 0,435 | 0,726 | 61,5 % | 53,5 % | 2,5× |
-| **LightGBM (desplegado)** | **0,469** | **0,754** | **64,0 %** | **57,8 %** | **2,7×** |
+| **LightGBM (evaluación)** | **0,469** | **0,754** | **64,0 %** | **57,8 %** | **2,7×** |
 
 **La frase para la sustentación:** si un ente de control audita solo el 10 % de los contratos de 2024, escogiéndolos
 con el modelo encuentra **58 desviados de cada 100 revisados**; al azar encontraría 21 (la tasa base), y con la mejor regla simple, 41.
@@ -52,7 +53,7 @@ segmento UNSPSC (qué se compra), departamento, sector, descuento frente al prec
 | LightGBM | Redes neuronales | En datos tabulares de este tamaño los árboles potenciados son el estado del arte, entrenan en minutos y se explican con SHAP exacto. |
 | Tasas históricas con suavizado bayesiano | Tasa cruda | Una entidad con 1 contrato desviado de 1 no tiene "100 %": con pocos datos la tasa se acerca a la general. |
 | Calibración isotónica con 2023 | Sin calibrar / calibrar con entrenamiento | Calibrar con datos que el modelo ya vio da probabilidades optimistas. |
-| Modelo desplegado = el evaluado (solo 2021–2022) | Reentrenar con 2021–2023 | Lo que se despliega es exactamente lo que se midió. Reentrenar con más años es la mejora natural (declarada). |
+| Evidencia = modelo de evaluación (2021–2022, prueba única 2024) | Elegir y medir con el mismo año | La prueba de 2024 queda intocada. Después (fase 5) se reentrena con 2021–2023 la misma configuración y se valida en 2025–2026 antes de desplegarla, como se hace en producción. |
 | SHAP de LightGBM (`pred_contrib`) | Importancia por ganancia | La ganancia no dice la dirección ni explica un contrato puntual; SHAP sí, y suma exactamente la predicción. |
 
 ## Limitaciones (para declararlas antes de que pregunten)
