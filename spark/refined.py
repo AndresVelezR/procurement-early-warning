@@ -2,10 +2,11 @@
 Zona REFINED: la tabla analítica del modelo. Una fila = un contrato del alcance, con
   - la ETIQUETA (y): 1 si tuvo al menos una "Adicion en el valor" o dias_adicionados > 0;
   - VARIABLES conocidas en el momento de la firma (nada que se entere después: eso sería fuga);
-  - el CONJUNTO de la partición temporal: entrenamiento 2021-2022, validación 2023, prueba 2024.
+  - el CONJUNTO de la partición temporal: entrenamiento 2021-2022, validación 2023, prueba 2024 y
+    monitoreo 2025-2026 (nunca se usa para entrenar: se puntúa y, cuando madura, re-evalúa el modelo).
 
 Reglas clave:
-  * Alcance: 5 tipos de contrato, firmados 2021-2024.
+  * Alcance: 5 tipos de contrato, firmados desde 2021 hasta la fecha de corte.
   * Censura: solo contratos cuya fecha de fin PACTADA es al menos 90 días anterior a la fecha de
     corte (si el plazo original no ha vencido, todavía no sabemos si se va a desviar).
   * No se usa valor_del_contrato (se actualiza con las adiciones -> fuga). El valor ex ante sale
@@ -27,8 +28,9 @@ LIMITE_CENSURA = (date.fromisoformat(FECHA) - timedelta(days=90)).isoformat()
 DURACION_MAX = 7300   # 20 años en días
 # Ley de Garantías (Ley 996 de 2005): restricción de contratación directa en los 4 meses previos a
 # elecciones. Aproximación: congreso + presidenciales 2022 (13-nov-2021 a 19-jun-2022) y
-# territoriales 2023 (29-jun-2023 a 29-oct-2023).
-GARANTIAS = [("2021-11-13", "2022-06-19"), ("2023-06-29", "2023-10-29")]
+# territoriales 2023 (29-jun-2023 a 29-oct-2023) y congreso + presidenciales 2026 (8-nov-2025 a 21-jun-2026:
+# 4 meses antes de las legislativas del 8-mar-2026 hasta la segunda vuelta).
+GARANTIAS = [("2021-11-13", "2022-06-19"), ("2023-06-29", "2023-10-29"), ("2025-11-08", "2026-06-21")]
 
 spark = SparkSession.builder.appName("refined").getOrCreate()
 T = f"s3://{BUCKET}/trusted/{{}}/fecha_corte={FECHA}/"
@@ -77,6 +79,19 @@ def historial(df, actor, prefijo):
 hist_prov = historial(c5, "documento_proveedor", "prov")
 hist_ent = historial(c5, "nit_entidad", "ent")
 
+# Foto del historial de cada actor A LA FECHA DE CORTE: lo que la consulta en vivo necesita para un contrato
+# nuevo (mismas reglas: 5 tipos, todos los años, desviación contada desde que se pudo saber).
+foto = []
+for actor, tipo in (("documento_proveedor", "prov"), ("nit_entidad", "ent")):
+    foto.append(c5.where(F.col(actor).isNotNull() & (F.col("fecha_de_firma") < F.lit(FECHA)))
+                  .groupBy(F.col(actor).alias("actor"))
+                  .agg(F.count("*").alias("contratos"),
+                       F.sum((F.col("t_desviacion_conocida") < F.lit(FECHA)).cast("int")).alias("desviaciones"),
+                       F.max("fecha_de_firma").alias("ultima_firma"))
+                  .withColumn("tipo_actor", F.lit(tipo)))
+(foto[0].unionByName(foto[1]).fillna(0, subset=["desviaciones"]).repartition(1)
+ .write.mode("overwrite").parquet(f"s3://{BUCKET}/refined/historial_actores/fecha_corte={FECHA}/"))
+
 # ------------------------------------------------- proceso (información precontractual)
 proc_cols = ["notice_uid", "id_del_proceso", "precio_base", "valor_total_adjudicacion", "duracion",
              "unidad_de_duracion", "proveedores_invitados", "proveedores_que_manifestaron",
@@ -89,7 +104,7 @@ proc = (p.where("notice_uid IS NOT NULL")
          .withColumnRenamed("duracion", "proc_duracion"))
 
 # ------------------------------------------------- tabla del modelo
-base = (c5.where(F.year("fecha_de_firma").between(2021, 2024))
+base = (c5.where((F.year("fecha_de_firma") >= 2021) & (F.col("fecha_de_firma") < F.lit(FECHA)))
           .join(proc, "notice_uid", "left")
           .join(hist_prov, "id_contrato", "left")
           .join(hist_ent, "id_contrato", "left"))
@@ -105,7 +120,8 @@ for ini, fin in GARANTIAS:
 m = (base
      .withColumn("anio_firma", F.year("fecha_de_firma"))
      .withColumn("conjunto", F.when(F.col("anio_firma") <= 2022, "entrenamiento")
-                             .when(F.col("anio_firma") == 2023, "validacion").otherwise("prueba"))
+                             .when(F.col("anio_firma") == 2023, "validacion")
+                             .when(F.col("anio_firma") == 2024, "prueba").otherwise("monitoreo"))
      # --- variables temporales
      .withColumn("mes_firma", F.month("fecha_de_firma"))
      .withColumn("cierre_vigencia", (F.month("fecha_de_firma") >= 11).cast("int"))
