@@ -57,6 +57,18 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+  proxy:
+    # Acceso público por HTTPS con contraseña (ver despliegue/proxy.sh). Solo arranca si se activa a propósito.
+    image: caddy:2.8.4
+    profiles: [publico]
+    ports: ["80:80", "443:443"]        # 80 solo para obtener el certificado y redirigir a HTTPS
+    volumes:
+      - /opt/senal/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_datos:/data              # certificados: se conservan entre reinicios
+    depends_on: [tablero]
+    restart: unless-stopped
+
 volumes:
   pgdata:
   modelos:
+  caddy_datos:

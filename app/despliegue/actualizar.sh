@@ -26,6 +26,8 @@ if [ "${ENTRENAR:-0}" = "1" ]; then
   docker compose --profile entrenamiento run --rm entrenamiento
 fi
 docker compose up -d api tablero
+# Acceso público por HTTPS con contraseña (solo si el dueño ya creó la contraseña). El hash no va al registro.
+set +x; bash despliegue/proxy.sh || echo "AVISO: no se pudo activar el acceso público"; set -x
 
 # 4. Actualización diaria automática: temporizador de systemd, 11:00 UTC = 6:00 hora de Colombia.
 cat > /etc/systemd/system/senal-actualizador.service <<'UNIT'

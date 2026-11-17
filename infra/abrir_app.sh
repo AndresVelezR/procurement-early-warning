@@ -31,6 +31,9 @@ echo
 echo "4/4 Listo."
 echo "   Tablero:           http://${IP}:8501"
 echo "   API (documentada): http://${IP}:8000/docs"
+if aws ssm get-parameter --name /senal-temprana/clave_tablero_hash > /dev/null 2>&1; then
+  echo "   Desde cualquier red (con contraseña, usuario auditor): https://$(echo "$IP" | tr . -).sslip.io"
+fi
 if [ "${NO_ABRIR:-0}" != 1 ] && command -v xdg-open > /dev/null; then
   xdg-open "http://${IP}:8501" > /dev/null 2>&1 &
   xdg-open "http://${IP}:8000/docs" > /dev/null 2>&1 &
