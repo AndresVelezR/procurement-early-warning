@@ -30,7 +30,7 @@ docker compose up -d api tablero
 # 4. Actualización diaria automática: temporizador de systemd, 11:00 UTC = 6:00 hora de Colombia.
 cat > /etc/systemd/system/senal-actualizador.service <<'UNIT'
 [Unit]
-Description=Senal Temprana - trae y puntua los contratos nuevos de SECOP II
+Description=Senal Temprana - puntua contratos nuevos de SECOP II y sigue sus desviaciones
 After=docker.service
 [Service]
 Type=oneshot

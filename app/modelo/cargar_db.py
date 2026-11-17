@@ -9,13 +9,19 @@ Tablas:
 Vistas:
   resumen_entidades, resumen_departamentos   agregados para el tablero.
 Se reemplaza todo en una transacción: si algo falla, la base queda como estaba.
+La tabla desviaciones_observadas (seguimiento diario) NO se borra: es lo observado en SECOP después de la firma
+y sigue siendo válido con un modelo nuevo.
 """
 import json
 import os
+import sys
 from pathlib import Path
 
 import pandas as pd
 from sqlalchemy import create_engine, text
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from comun.seguimiento import asegurar_esquema  # noqa: E402
 
 DIR = Path(os.environ.get("DIR_MODELOS", "/modelos"))
 URL = os.environ["DATABASE_URL"]
@@ -49,14 +55,13 @@ def copiar(tabla, cx, columnas, filas):
 
 motor = create_engine(URL)
 with motor.begin() as cx:
-    cx.execute(text("DROP VIEW IF EXISTS resumen_entidades, resumen_departamentos CASCADE"))
+    cx.execute(text("DROP VIEW IF EXISTS resumen_entidades, resumen_departamentos, v_contratos CASCADE"))
     punt.to_sql("contratos_riesgo", cx, if_exists="replace", index=False, chunksize=50_000, method=copiar)
     contrib.to_sql("contribuciones_shap", cx, if_exists="replace", index=False, chunksize=50_000, method=copiar)
     variables.to_sql("variables_contrato", cx, if_exists="replace", index=False, chunksize=50_000, method=copiar)
     historial.to_sql("historial_actores", cx, if_exists="replace", index=False, chunksize=50_000, method=copiar)
     imp.to_sql("importancia_variables", cx, if_exists="replace", index=False)
-    cx.execute(text("""CREATE TABLE IF NOT EXISTS actualizaciones (
-        ejecutada timestamptz DEFAULT now(), tipo text, desde date, contratos_nuevos int, detalle jsonb)"""))
+    asegurar_esquema(cx)        # columna "cargado", tabla de seguimiento, bitácora y vista v_contratos
     cx.execute(text("INSERT INTO actualizaciones (tipo, desde, contratos_nuevos, detalle) VALUES "
                     "('corte', :f, :n, '{}'::jsonb)"), {"f": FECHA, "n": len(punt)})
     cx.execute(text("DROP TABLE IF EXISTS metadatos"))

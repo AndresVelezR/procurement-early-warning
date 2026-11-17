@@ -5,8 +5,8 @@ mismas variables que spark/trusted.py + spark/refined.py, con las mismas reglas 
 Lo usan la consulta en vivo (/consultar) y el actualizador diario. Su equivalencia con Spark se comprueba con
 app/pruebas/paridad.py (mismo contrato por los dos caminos -> mismas variables).
 
-Diferencia declarada: el historial de entidad y proveedor sale de la foto a la fecha de corte
-(refined/historial_actores) más los contratos nuevos cargados después; Spark lo calcula con todos los eventos.
+Historial de entidad y proveedor: foto a la fecha de corte (refined/historial_actores) + contratos llegados después
++ desviaciones detectadas después (comun/seguimiento.historial_vivo).
 """
 import hashlib
 import math
@@ -45,16 +45,17 @@ class Secop:
         if token:
             self.s.headers["X-App-Token"] = token
 
-    def consultar(self, dataset: str, **params) -> list:
-        for intento in range(4):
+    def consultar(self, dataset: str, _timeout: int = 30, _intentos: int = 4, _espera: float = 1.5, **params) -> list:
+        """Consulta con reintentos y espera creciente (datos.gov.co responde 503 de forma intermitente)."""
+        for intento in range(_intentos):
             try:
-                r = self.s.get(f"{SODA}/{dataset}.json", params=params, timeout=30)
+                r = self.s.get(f"{SODA}/{dataset}.json", params=params, timeout=_timeout)
                 r.raise_for_status()
                 return r.json()
             except requests.RequestException:
-                if intento == 3:
+                if intento == _intentos - 1:
                     raise
-                time.sleep(1.5 * 2 ** intento)
+                time.sleep(_espera * 2 ** intento)
         return []
 
     def contrato(self, id_contrato: str) -> dict | None:
