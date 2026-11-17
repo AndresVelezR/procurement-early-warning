@@ -142,6 +142,15 @@ def tamanos():
     return ", ".join(f"{k} {v:,}".replace(",", ".") for k, v in b.items())
 
 
+def costo_beneficio():
+    c = get(f"{API}/costo_beneficio")
+    p, b = c["prueba_2024"], c["bootstrap_2024"]["dif_precision_top10"]
+    assert p["lightgbm"]["top10"]["revisados"] == p["logistica"]["top10"]["revisados"], "mismo esfuerzo para los dos"
+    return (f"auditando el 10 % de 2024: LightGBM {p['lightgbm']['top10']['encontrados']:,} vs logística "
+            f"{p['logistica']['top10']['encontrados']:,} desviados (+{p['extra_encontrados_top10']:,}); "
+            f"IC95 de la ventaja [{100 * b['ic95'][0]:.1f}; {100 * b['ic95'][1]:.1f}] pts").replace(",", ".")
+
+
 def publico():
     import ssl
     url = f"https://{IP.replace('.', '-')}.sslip.io"
@@ -177,6 +186,7 @@ prueba("Exploración ¿qué pesa en la alerta?", simulador)
 prueba("Puntuar un contrato nuevo (POST /puntuar)", puntuar)
 prueba("Mapa: nombres de departamentos compatibles", territorio)
 prueba("Tamaño de las desviaciones (leve a muy alta)", tamanos)
+prueba("Costo-beneficio LightGBM vs regresión logística", costo_beneficio)
 if PUBLICO:
     prueba("Acceso público por HTTPS exige contraseña", publico)
 prueba("La base de datos NO es accesible desde internet", base_cerrada)
