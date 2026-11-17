@@ -1,11 +1,14 @@
-"""Pruebas de humo contra la app desplegada. Cada línea dice OK o FALLA. Uso: python3 infra/probar_app.py <ip>"""
+"""Pruebas de humo contra la app desplegada. Cada línea dice OK o FALLA.
+Uso: python3 infra/probar_app.py <ip> [publico]   ("publico" = también probar el acceso HTTPS con contraseña)"""
 import json
+import os
 import socket
 import sys
 import urllib.error
 import urllib.request
 
 IP = sys.argv[1]
+PUBLICO = len(sys.argv) > 2 and sys.argv[2] == "publico"
 API, TABLERO = f"http://{IP}:8000", f"http://{IP}:8501"
 fallas = 0
 
@@ -123,6 +126,33 @@ def simulador():
     return f"riesgo {d['riesgo_actual']:.2f} → {d['riesgo_simulado']:.2f} con 5 oferentes y 90 días"
 
 
+def territorio():
+    d = get(f"{API}/territorio?anio=2024")
+    geo = os.path.join(os.path.dirname(__file__), "..", "app", "tablero", "datos", "colombia_departamentos.geojson")
+    mapa = {f["id"] for f in json.load(open(geo, encoding="utf-8"))["features"]}
+    con_datos = {x["departamento"] for x in d}
+    faltan = con_datos - mapa - {"No Definido", None}
+    assert not faltan, f"departamentos de SECOP que no están en el mapa: {faltan}"
+    return f"{len(con_datos & mapa)} de {len(mapa)} departamentos del mapa con datos de 2024; nombres 100 % compatibles"
+
+
+def tamanos():
+    b = {x["tamano"]: x["contratos"] for x in get(f"{API}/seguimiento")["por_tamano"]}
+    assert set(b) <= {"Leve", "Moderada", "Alta", "Muy alta", "Sin medir"} and sum(b.values()) > 0
+    return ", ".join(f"{k} {v:,}".replace(",", ".") for k, v in b.items())
+
+
+def publico():
+    import ssl
+    url = f"https://{IP.replace('.', '-')}.sslip.io"
+    try:
+        urllib.request.urlopen(url, timeout=20, context=ssl.create_default_context())
+    except urllib.error.HTTPError as e:
+        assert e.code == 401, f"respondió {e.code}"
+        return f"{url} con certificado válido; sin contraseña responde 401 (acceso denegado)"
+    raise AssertionError("¡el tablero público abrió sin contraseña!")
+
+
 def base_cerrada():
     s = socket.socket()
     s.settimeout(4)
@@ -145,6 +175,10 @@ prueba("Frescura de los datos", frescura)
 prueba("Consulta EN VIVO a SECOP II", consulta_en_vivo)
 prueba("Exploración ¿qué pesa en la alerta?", simulador)
 prueba("Puntuar un contrato nuevo (POST /puntuar)", puntuar)
+prueba("Mapa: nombres de departamentos compatibles", territorio)
+prueba("Tamaño de las desviaciones (leve a muy alta)", tamanos)
+if PUBLICO:
+    prueba("Acceso público por HTTPS exige contraseña", publico)
 prueba("La base de datos NO es accesible desde internet", base_cerrada)
 print("\nTODO OK" if fallas == 0 else f"\n{fallas} prueba(s) fallaron")
 sys.exit(1 if fallas else 0)
