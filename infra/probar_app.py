@@ -77,7 +77,28 @@ def bandeja():
     d = get(f"{API}/bandeja?dias=7&limite=20")
     s = [x["riesgo"] for x in d["contratos"]]
     assert d["resumen"]["firmados"] > 0 and s == sorted(s, reverse=True)
-    return f"{d['resumen']['firmados']:,} firmados en 7 días, {d['resumen']['riesgo_alto']:,} con riesgo alto"
+    a = get(f"{API}/bandeja?dias=7&limite=200&estado=alerta")
+    assert not any(x["ya_desviado"] for x in a["contratos"]), "el filtro de alertas deja pasar desviados"
+    return (f"{d['resumen']['firmados']:,} llegados en 7 días, {d['resumen']['riesgo_alto']:,} con riesgo alto, "
+            f"{d['resumen']['publicados_tarde'] or 0:,} publicados tarde, {d['resumen']['ya_desviados'] or 0:,} ya desviados")
+
+
+def seguimiento():
+    d = get(f"{API}/seguimiento")
+    f = get(f"{API}/frescura")
+    assert f["ultimo_seguimiento"], "el seguimiento diario no ha corrido"
+    fr = {x["franja"][:4]: x["tasa"] for x in d["por_franja"]}
+    assert fr.get("Alto", 0) >= fr.get("Bajo", 1), "los de riesgo alto deberían desviarse más que los de riesgo bajo"
+    return (f"{d['vigentes_y_nuevos']['n']:,} vigilados; ya desviados: alto {100 * fr.get('Alto', 0):.0f} %, "
+            f"bajo {100 * fr.get('Bajo', 0):.0f} %")
+
+
+def operativo():
+    o = get(f"{API}/metricas")["operativo"]
+    t = {r["modelo"]: r for r in o["validacion"]["tabla"]}
+    g = t["LightGBM operativo (2021-2023)"]
+    assert g["precision_top10"] > t["Regla: tipo de contrato"]["precision_top10"]
+    return f"entrena {o['entrena']}, valida 2025-26: precisión top 10 % {100 * g['precision_top10']:.1f} %"
 
 
 def frescura():
@@ -91,8 +112,8 @@ def consulta_en_vivo():
     idc = get(f"{API}/bandeja?dias=7&limite=1")["contratos"][0]["id_contrato"]
     d = get(f"{API}/consultar?ref={idc}")
     r = d["resultados"][0]
-    assert 0 <= r["riesgo"] <= 1 and r["motivos_sube"]
-    return f"{idc} traído de SECOP ahora: riesgo {r['riesgo']:.2f}"
+    assert 0 <= r["riesgo"] <= 1 and r["motivos_sube"] and "ya_desviado" in r["desenlace"]
+    return f"{idc} traído de SECOP ahora: riesgo {r['riesgo']:.2f}, ¿ya se desvió? {r['desenlace']['ya_desviado']}"
 
 
 def simulador():
@@ -117,10 +138,12 @@ prueba("Modelo supera a las reglas y al azar (2024)", metricas)
 prueba("Ranking ordenado de mayor a menor riesgo", ranking)
 prueba("Ficha de contrato con explicación", ficha)
 prueba("Contrato inexistente", no_existe)
-prueba("Bandeja de los últimos 7 días", bandeja)
+prueba("Bandeja de los últimos 7 días (y filtro de alertas)", bandeja)
+prueba("Seguimiento diario de desviaciones", seguimiento)
+prueba("Modelo operativo validado en 2025-2026", operativo)
 prueba("Frescura de los datos", frescura)
 prueba("Consulta EN VIVO a SECOP II", consulta_en_vivo)
-prueba("Simulador ¿qué pasaría si…?", simulador)
+prueba("Exploración ¿qué pesa en la alerta?", simulador)
 prueba("Puntuar un contrato nuevo (POST /puntuar)", puntuar)
 prueba("La base de datos NO es accesible desde internet", base_cerrada)
 print("\nTODO OK" if fallas == 0 else f"\n{fallas} prueba(s) fallaron")
