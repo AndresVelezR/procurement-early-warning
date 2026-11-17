@@ -1,8 +1,9 @@
 # Señal Temprana
 
-Modelo que estima, **el día de la firma**, la probabilidad de que un contrato público colombiano (SECOP II) termine con
-**adición en valor** o **prórroga**, para priorizar auditorías. Alcance: obra, interventoría, consultoría, suministros
-y compraventa firmados entre 2021 y 2024 (157.502 contratos).
+Sistema que estima, **con lo que se sabe el día de la firma**, la probabilidad de que un contrato público colombiano
+(SECOP II) termine con **adición en valor** o **prórroga**, y vigila cada día cuáles ya se desviaron, para priorizar
+auditorías. Alcance: obra, interventoría, consultoría, suministros y compraventa firmados desde 2021 (250.913 contratos
+al corte del 16-nov-2026, más los que llegan cada día).
 
 Proyecto Integrador · Ciencia de Datos · Universidad EAFIT.
 
@@ -26,16 +27,20 @@ S3  refined/   1 fila por contrato: etiqueta, variables conocidas al firmar, his
 
 Todo corre en AWS (cuenta Do the Thing, us-east-2). Los datos reales nunca se descargan al portátil.
 
-**Operación en vivo:** cada madrugada (6:00, hora de Colombia) un temporizador trae de datos.gov.co los contratos firmados
-el día anterior y los puntúa (Bandeja de hoy). Cualquier contrato se consulta en vivo por su ID o enlace de SECOP, con el
-mismo código de variables del entrenamiento (paridad verificada: 100 % en 1.000 contratos). Incluye simulador
-"¿qué pasaría si…?" y monitoreo con contratos de 2025–2026 ya terminados.
+**Operación en vivo:** cada madrugada (6:00, hora de Colombia) un temporizador (1) trae de datos.gov.co los contratos del
+alcance que aún no están en la base, comparando por ID en una ventana de 120 días (así entran también los publicados
+tarde), y los puntúa; y (2) reconcilia qué contratos ya tuvieron adición o prórroga, cuándo y de qué tamaño. Cualquier
+contrato se consulta en vivo por su ID o enlace de SECOP, con el mismo código de variables del entrenamiento (paridad
+verificada en 31 de 35 variables; las 4 de historial se calculan distinto a propósito, ver fase 5).
+
+**Dos modelos, un método:** el de evaluación (entrena 2021–2022, prueba única en 2024) es la evidencia; el operativo
+(entrena 2021–2023, calibra con 2024, valida con 2025–2026) es el que puntúa.
 
 ## Uso diario (un comando cada uno)
 
 ```bash
 ./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
-./infra/probar_app.sh     # 12 pruebas de humo
+./infra/probar_app.sh     # 14 pruebas de humo
 ./infra/apagar_app.sh     # apaga para no gastar créditos
 ```
 

@@ -30,6 +30,6 @@
 
 ## 3 preguntas que te haría el jurado
 
-1. **"¿Por qué Spark si al final son 157 mil contratos?"** → Porque para llegar a esos 157 mil hay que cruzar 23 millones de filas (~25 GB sin comprimir), y las variables de historial usan todos los años y todos los tipos, no solo el alcance.
+1. **"¿Por qué Spark si al final son 157 mil contratos?"** → Porque para llegar a esos 157 mil hay que limpiar y cruzar 23 millones de filas (~25 GB sin comprimir), y el historial de cada entidad y proveedor usa todos los años desde 2014, no solo 2021–2024. Dicho con honestidad: este volumen también cabría en una sola máquina grande (por ejemplo con DuckDB); Spark en EMR Serverless se eligió porque escala sin cambiar el código si se suman más años o fuentes, se paga solo por minutos de uso y es la herramienta del curso de grandes datos.
 2. **"¿Cómo saben que la descarga está completa?"** → Cada partición mensual se compara con `count(*)` de la fuente, y solo si todo cuadra se escribe `_SUCCESS`. El manifiesto guarda la evidencia.
 3. **"¿Qué pasa si la fuente cambia mañana?"** → Nada: raw está congelado con fecha de corte. Una nueva descarga crea otra carpeta, no reemplaza la anterior.

@@ -8,10 +8,17 @@
    más reciente que 2024, que el modelo nunca vio.
 3. **Consulta en vivo:** cualquier contrato de SECOP II por su ID o enlace. Se consulta datos.gov.co en ese
    momento, se calculan las variables con el mismo código y se puntúa (~1 s con el ID).
-4. **Bandeja diaria:** un temporizador del servidor trae cada madrugada (6:00, hora de Colombia) los contratos
-   firmados el día anterior, los puntúa y los deja ordenados por riesgo.
-5. **Explicaciones en lenguaje claro y simulador:** cada motivo es una frase con el valor real del contrato, y
-   el auditor puede preguntar "¿qué pasaría si…?" (plazo, oferentes, precio).
+4. **Bandeja diaria:** un temporizador del servidor (6:00, hora de Colombia) trae los contratos del alcance que aún
+   no están en la base, comparando por ID todo lo firmado en los últimos 120 días. Así entran también los que se
+   publican tarde (en SECOP es común registrar días o semanas después de firmar).
+5. **Seguimiento diario de desviaciones:** la misma corrida revisa qué contratos ya tuvieron adición en valor o
+   prórroga, desde cuándo y de qué tamaño. Cada contrato tiene dos datos separados: su **riesgo al firmar** (no
+   cambia) y su **estado hoy**. La bandeja separa "🔔 alerta, aún a tiempo" de "✔ ya ocurrió", y el historial de
+   entidades y proveedores suma las desviaciones nuevas.
+6. **Dos modelos, un método:** el de **evaluación** (entrena 2021–2022, prueba única 2024) es la evidencia; el
+   **operativo** (misma configuración, entrena 2021–2023, calibra con 2024, valida con 2025–2026) es el que puntúa.
+7. **Explicaciones en lenguaje claro y exploración "¿qué pesa en esta alerta?":** cambia plazo, oferentes o precio y
+   recalcula. Útil para entender la alerta y revisar procesos parecidos antes de firmar; no es un efecto causal.
 
 ## Resultados
 
@@ -20,19 +27,48 @@
 | Prueba 2024 | 21,2 % | 57,8 % | 2,7× | 0,469 |
 | **Monitoreo 2025–2026 (ya terminados)** | **30,3 %** | **63,6 %** | **2,1×** | **0,527** |
 
-**Hallazgo:** la tasa de desviación sube de ~20 % a 30 % en 2025–2026, casi todo por prórrogas (12 % → 25 %).
-Hipótesis: la Ley de Garantías de 2026 (8-nov-2025 a 21-jun-2026) restringe la contratación directa nueva y las
-entidades prorrogan los contratos existentes. El modelo **sigue ordenando bien** (lift 2,1×), pero sus
-probabilidades quedan bajas para ese periodo: es exactamente la deriva que el monitoreo debe detectar, y la razón
-para recalibrar/reentrenar con datos recientes.
+**Hallazgo: la subida es real, no un artefacto.** Riesgo de la comparación: en 2025 solo han terminado los
+contratos cortos, así que la tasa podría subir solo por la mezcla. Se compara con la misma regla un año antes:
+
+| Grupo | n | Tasa | Adición | Prórroga | Duración mediana | ≤ 3 m | 3–6 m | 6–12 m |
+|---|---|---|---|---|---|---|---|---|
+| 2024 · misma regla un año antes | 42.570 | 20,2 % | 8,5 % | 12,5 % | 60 días | 17,2 % | 28,5 % | 27,2 % |
+| 2025 · terminados | 52.058 | 29,0 % | 7,3 % | 23,3 % | 60 días | 25,6 % | 39,9 % | 33,2 % |
+
+Misma duración mediana y **todos los tramos suben**: el cambio es de comportamiento y lo explican las **prórrogas**
+(12,5 % → 23,3 %); las adiciones en valor no suben. Hipótesis (no comprobada): la Ley de Garantías de 2026
+(8-nov-2025 a 21-jun-2026) restringe la contratación directa nueva y las entidades prorrogan lo existente.
 
 **En 2025–2026 también le gana a las reglas:** mejor regla 49,9 % de precisión top 10 %, regresión logística 61,5 %,
-LightGBM 63,6 %. Calibración: riesgo 0,7–0,95 → 86 % se desvió (el modelo subestima, coherente con la subida de la tasa).
+LightGBM 63,6 %.
+
+**Modelo operativo (el desplegado):** misma configuración, entrena 2021–2023 (113.085 contratos, 227 árboles),
+freno y calibración con 2024, validado con los 62.330 de 2025–2026 ya terminados:
+
+| En 2025–2026 | Precisión top 10 % | PR-AUC | Brier |
+|---|---|---|---|
+| Modelo de evaluación (2021–2022) | 63,1 % | 0,516 | 0,197 |
+| **Modelo operativo (2021–2023)** | **66,1 %** | **0,546** | **0,190** |
+| Mejor regla (por tipo) | 49,9 % | — | — |
+
+Ordena mejor que el de evaluación, pero **subestima ~10 puntos** (dice 0,38 → se desvía 49,6 %), coherente con la
+subida real de la tasa. **Recalibración reciente:** se recalibró con los firmados en
+2025-S1 ya terminados (18.032) y se comprobó con los firmados desde julio de 2025 (44.298, no usados para
+recalibrar): Brier 0,1986 → 0,1920, así que quedó en uso (la regla la decide el código, no una persona). Mejora,
+pero aún subestima (dice 0,39 → se desvía 52 %) porque la tasa siguió subiendo (31,9 % en la comprobación). Lectura
+honesta: el riesgo sirve para **ordenar**; como probabilidad absoluta es un piso. El orden no cambia al recalibrar.
+
+**Seguimiento en vivo (17-nov):** 57.151 contratos con desviación registrada. De los 31.750 vigentes o nuevos, ya
+se desvió el 30,7 % de la franja Alta, 24,0 % de la Media y 13,9 % de la Baja (y siguen terminando).
+
+**Tamaño y tope legal:** de 16.435 contratos con adición en valor medible, la mediana agrega 35,7 % del valor
+inicial y **5.627 quedan entre 45 % y 55 %**: se amontonan justo en el tope del 50 % de la Ley 80 (art. 40).
+1.996 lo superan (excepciones legales o imprecisión del valor inicial estimado = precio base − descuento).
 
 **Paridad (1.000 contratos de 2024 recalculados en vivo × 31 variables): 100 % de coincidencia, 0 diferencias.**
 La consulta en vivo calcula exactamente lo mismo que Spark.
 
-**Pruebas de humo: 12/12** (`./infra/probar_app.sh`), incluida la consulta en vivo y que la base no sea accesible
+**Pruebas de humo: 14/14** (`./infra/probar_app.sh`), incluida la consulta en vivo y que la base no sea accesible
 desde internet.
 
 ## Arquitectura
@@ -49,18 +85,29 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
 
 | Decisión | Alternativa descartada | Por qué |
 |---|---|---|
+| Buscar contratos nuevos comparando IDs (ventana 120 días) | Pedir "los firmados ayer" | SECOP registra tarde con frecuencia y datos.gov.co recarga el dataset completo cada día (todos los registros quedan con la misma fecha de carga, verificado), así que no hay marca de "nuevo". Comparar IDs no pierde nada. |
+| Reconciliar cada día el estado de TODOS los contratos | Leer solo los cambios | Por la misma recarga diaria no hay forma confiable de saber qué cambió; la reconciliación completa es idempotente (dos corridas dan lo mismo) y cuesta ~1 minuto. |
+| Reentrenar el modelo operativo con 2021–2023 | Desplegar el mismo de la prueba (2021–2022) | Primero se demuestra el método con una prueba intocada; luego se reentrena con datos más recientes, como se hace en producción. Se valida con 2025–2026 antes de usarlo. |
 | Actualización diaria | Streaming (Kafka, Kinesis) | SECOP publica una vez al día: "tiempo real" aquí es datos de menos de 24 h y consulta en segundos. Streaming sería costo y complejidad sin beneficio. |
 | Motor en línea propio + prueba de paridad | Recalcular con Spark para cada consulta | Spark tarda minutos en arrancar; la consulta debe tardar segundos. La paridad demuestra que ambos caminos dan lo mismo. |
 | Historial en línea = foto al corte + contratos nuevos | Recalcular todo el historial en cada consulta | Recalcular exigiría cruzar millones de filas por consulta. La foto se renueva en cada reentrenamiento. |
 | Temporizador systemd en el servidor | Lambda + EventBridge | La lógica ya vive en el contenedor de la API con el modelo cargado; un temporizador es lo más simple y auditable. En producción: EventBridge Scheduler + ECS. |
 | Carga idempotente (INSERT ... ON CONFLICT con traslape de 3 días) | Insertar solo lo nuevo | Si un día falla, el siguiente lo recupera sin duplicar. |
 | Ordenar por ID antes de entrenar | Confiar en el orden de Spark | LightGBM muestrea filas; sin orden fijo, dos corridas dan modelos levemente distintos. |
-| Simulador rotulado "asociación, no causalidad" | Presentarlo como efecto causal | El modelo aprende correlaciones; afirmar causalidad sería un error metodológico. |
+| Exploración "¿qué pesa en esta alerta?" rotulada como asociación | Presentarla como "si cambia X, baja el riesgo" | Después de la firma esas condiciones ya no se cambian, y el modelo aprende correlaciones: afirmar causalidad sería un error metodológico. Su uso honesto es explicar y revisar procesos parecidos antes de firmar. |
 
 ## Limitaciones
 
-- El historial en línea no incluye desviaciones registradas después del corte (se actualiza al reentrenar).
-- Un contrato nuevo aparece como "vigente": su desenlace se conocerá cuando termine.
+- **Paridad:** la prueba compara 31 de las 35 variables. Las 4 de historial se calculan distinto a propósito: Spark
+  las reconstruye con todos los eventos; en vivo salen de la foto al corte + lo observado después.
+- Una prórroga en vivo cuenta para el historial desde el día en que se detecta; en el entrenamiento (sin fecha de
+  registro) contaba desde el fin del contrato. El sistema en vivo usa información más fresca que la del entrenamiento.
+- Un contrato firmado hace más de 120 días y publicado después no entra por la ventana diaria (se puede ampliar con
+  `--desde`).
+- **Sesgo de transparencia:** una entidad que registra sus adiciones con juicio parece más riesgosa que una que no
+  registra. La etiqueta no mide tamaño: el tamaño se muestra aparte (% de valor y de plazo agregados).
+- Piloto: un solo servidor, sin HTTPS ni usuarios (el acceso se limita por IP). Para entregarlo a una entidad haría
+  falta autenticación, HTTPS, bitácora de consultas y una base administrada.
 - Buscar por enlace del proceso tarda ~13 s (la búsqueda por URL de datos.gov.co es lenta); por ID, ~1 s.
 
 ## 3 preguntas que te haría el jurado

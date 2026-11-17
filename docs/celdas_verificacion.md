@@ -56,3 +56,40 @@ nuevo = {"variables": {"tipo_de_contrato": "Obra", "departamento": "Chocó", "du
                        "ent_desviaciones_previas": 18}}
 requests.post(f"{API}/puntuar", json=nuevo).json()
 ```
+
+## 5. ¿Por qué el actualizador compara IDs y no pide "lo nuevo"? (datos.gov.co recarga todo cada día)
+
+```python
+# Si el dataset se recargara por partes, :created_at tendría muchas fechas distintas. Tiene una sola: la de hoy.
+q = {"$select": "count(*) AS n", "$where": ":created_at > '2026-01-01'"}
+print("filas con fecha de carga reciente:",
+      requests.get("https://www.datos.gov.co/resource/jbjy-vk9h.json", params=q, headers=H, timeout=120).json())
+print(requests.get("https://www.datos.gov.co/resource/jbjy-vk9h.json", headers=H, timeout=120,
+                   params={"$select": "id_contrato, fecha_de_firma, :created_at", "$limit": 3}).json())
+# Esperado: TODAS las filas (≈ 5,7 millones) con la misma fecha de carga -> no sirve para saber qué es nuevo.
+```
+
+## 6. ¿El valor del contrato en SECOP incluye las adiciones? (base para medir el tamaño)
+
+```python
+ad = requests.get("https://www.datos.gov.co/resource/cb9c-h8sn.json", headers=H, timeout=120, params={
+    "$where": "tipo='Adicion en el valor' AND fecharegistro > '2026-10-01'", "$select": "id_contrato", "$limit": 200}).json()
+ids = ",".join(f"'{a['id_contrato']}'" for a in ad)
+cs = requests.get("https://www.datos.gov.co/resource/jbjy-vk9h.json", headers=H, timeout=120, params={
+    "$where": f"id_contrato in({ids}) AND tipo_de_contrato in({TIPOS})",
+    "$select": "id_contrato, proceso_de_compra, valor_del_contrato", "$limit": 5}).json()
+for c in cs:
+    p = requests.get("https://www.datos.gov.co/resource/p6dx-8zbt.json", headers=H, timeout=120, params={
+        "id_del_portafolio": c["proceso_de_compra"], "$select": "precio_base, valor_total_adjudicacion"}).json()
+    print(c["id_contrato"], "valor hoy:", c["valor_del_contrato"], "| adjudicado:", [x.get("valor_total_adjudicacion") for x in p])
+# Esperado: valor hoy MAYOR que el adjudicado (p. ej. 146,8 M vs 97,9 M = +50 %).
+```
+
+## 7. Estado hoy y aciertos en vivo (API desplegada)
+
+```python
+s = requests.get(f"{API}/seguimiento").json()
+print(pd.DataFrame(s["por_franja"]))          # % que ya se desvió por franja de riesgo: debe crecer con el riesgo
+b = requests.get(f"{API}/bandeja", params={"dias": 7, "estado": "alerta", "limite": 5}).json()
+pd.DataFrame(b["contratos"])[["id_contrato", "riesgo", "ya_desviado", "fecha_de_firma", "llegada"]]
+```
