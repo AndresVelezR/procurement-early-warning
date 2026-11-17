@@ -37,7 +37,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from comun.caracteristicas import (CATEGORICAS, NUMERICAS, VARIABLES, NOMBRES_LEGIBLES,  # noqa: E402
-                                   a_matriz, agregar_tasas_historicas, motivos_principales)
+                                   a_matriz, agregar_tasas_historicas)
+from comun.explicaciones import motivos as explicar  # noqa: E402
 
 BUCKET, FECHA = os.environ["BUCKET"], os.environ["FECHA_CORTE"]
 SALIDA = Path(os.environ.get("DIR_MODELOS", "/modelos"))
@@ -54,13 +55,18 @@ def log(*a):
 # RUTA_REFINED solo se usa en la prueba local con datos SINTÉTICOS; en AWS se lee refined desde S3.
 df = pd.read_parquet(os.environ.get("RUTA_REFINED", f"s3://{BUCKET}/refined/modelo/fecha_corte={FECHA}/"))
 df["conjunto"] = df["conjunto"].astype(str)
+# Orden fijo: Spark no garantiza el orden de las filas y LightGBM muestrea filas (bagging). Sin ordenar, dos
+# corridas con los mismos datos dan modelos levemente distintos. Con esto el resultado es reproducible.
+df = df.sort_values("id_contrato", kind="stable").reset_index(drop=True)
 todo = df.copy()                                  # incluye censurados: también se puntúan (son los "vigentes")
 df = df[df["censurado"] == 0].reset_index(drop=True)
-ent, val, pru = (df[df.conjunto == c].reset_index(drop=True) for c in ("entrenamiento", "validacion", "prueba"))
+ent, val, pru, mon = (df[df.conjunto == c].reset_index(drop=True)
+                      for c in ("entrenamiento", "validacion", "prueba", "monitoreo"))
 p0 = float(ent["y"].mean())
-log(f"filas: entrenamiento={len(ent)} validacion={len(val)} prueba={len(pru)}  tasa base entrenamiento={p0:.4f}")
+log(f"filas: entrenamiento={len(ent)} validacion={len(val)} prueba={len(pru)} monitoreo={len(mon)}  "
+    f"tasa base entrenamiento={p0:.4f}")
 
-ent, val, pru, todo = (agregar_tasas_historicas(x, p0) for x in (ent, val, pru, todo))
+ent, val, pru, mon, todo = (agregar_tasas_historicas(x, p0) for x in (ent, val, pru, mon, todo))
 categorias = {c: sorted(ent[c].dropna().astype(str).unique().tolist()) for c in CATEGORICAS}
 Xe, Xv, Xp = (a_matriz(x, categorias) for x in (ent, val, pru))
 ye, yv, yp = ent["y"].values, val["y"].values, pru["y"].values
@@ -152,6 +158,20 @@ for r in tabla:
     log(f"{r['modelo']:<32} PR-AUC={r['pr_auc']:.3f} ROC-AUC={r['roc_auc']:.3f} "
         f"P@5%={r['precision_top5']:.3f} P@10%={r['precision_top10']:.3f} lift@10%={r['lift_top10']:.2f}")
 
+# Monitoreo: contratos de 2025-2026 que YA terminaron (no censurados). Ni el modelo ni sus hiperparámetros ni la
+# calibración los vieron: es una segunda prueba fuera de tiempo, más reciente que 2024.
+monitoreo = None
+if len(mon) > 500 and mon["y"].nunique() == 2:
+    Xm, ym = a_matriz(mon, categorias), mon["y"].values
+    s_mon = {**reglas(mon), "Regresión logística": mejor_lr.predict_proba(a_obj(Xm))[:, 1],
+             "LightGBM": mejor_gbm.predict_proba(Xm)[:, 1]}
+    monitoreo = {"n": int(len(mon)), "anios": sorted(mon["anio_firma"].unique().tolist()),
+                 "tabla": [metricas(ym, s, n) for n, s in s_mon.items()],
+                 "brier_calibrado": float(brier_score_loss(ym, calibrador.predict(s_mon["LightGBM"])))}
+    g = [r for r in monitoreo["tabla"] if r["modelo"] == "LightGBM"][0]
+    log(f"MONITOREO {monitoreo['anios']} n={len(mon)}: PR-AUC={g['pr_auc']:.3f} P@10%={g['precision_top10']:.3f} "
+        f"tasa base={g['tasa_base']:.3f}")
+
 # Curva de precisión según cuántos contratos se auditan (la decisión de negocio).
 fracs = np.linspace(0.01, 0.5, 50)
 curva_k = {n: [precision_en_k(yp, puntajes_prueba[n], f)[0] for f in fracs]
@@ -208,9 +228,14 @@ punt["precio_base"] = np.expm1(punt.pop("log_precio_base"))
 punt["riesgo"] = calibrador.predict(crudo)
 punt["puntaje_crudo"] = crudo
 punt["percentil_en_anio"] = punt.groupby("anio_firma")["puntaje_crudo"].rank(pct=True)
-motivos = [motivos_principales(sv_todo[i], VARIABLES, 3) for i in range(len(punt))]
+# Motivos en lenguaje claro, con el valor real de cada contrato (comun/explicaciones.py, el mismo de la API).
+filas_txt = todo.reindex(columns=VARIABLES + ["prov_contratos_previos", "prov_desviaciones_previas",
+                                             "ent_contratos_previos", "ent_desviaciones_previas"]).astype(object)
+filas_txt = filas_txt.where(filas_txt.notna(), None).to_dict("records")
+motivos = [explicar(sv_todo[i], VARIABLES, filas_txt[i], p0, 3) for i in range(len(punt))]
 for j in range(3):
     punt[f"motivo_{j+1}"] = [m[j] if len(m) > j else None for m in motivos]
+variables_df = todo[["id_contrato"] + VARIABLES + ["prov_desviaciones_previas", "ent_desviaciones_previas"]].copy()
 contrib = pd.DataFrame(sv_todo, columns=VARIABLES)
 contrib.insert(0, "id_contrato", punt["id_contrato"].values)
 
@@ -218,13 +243,14 @@ contrib.insert(0, "id_contrato", punt["id_contrato"].values)
 resultado = {
     "fecha_corte": FECHA, "filas": {"entrenamiento": len(ent), "validacion": len(val), "prueba": len(pru)},
     "tasa_base_entrenamiento": p0, "logistica_C": mejor_C, "lightgbm_params": mejores_params,
-    "prueba_2024": tabla, "brier_lightgbm": brier, "por_tipo_lightgbm": por_tipo,
+    "prueba_2024": tabla, "brier_lightgbm": brier, "por_tipo_lightgbm": por_tipo, "monitoreo": monitoreo,
     "curva_k": {"fracciones": fracs.tolist(), **curva_k},
 }
 (SALIDA / "metricas.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=1))
 importancia.to_csv(SALIDA / "importancia_shap.csv", index=False)
 punt.to_parquet(SALIDA / "puntajes.parquet", index=False)
 contrib.to_parquet(SALIDA / "contribuciones_shap.parquet", index=False)
+variables_df.to_parquet(SALIDA / "variables.parquet", index=False)
 joblib.dump({"modelo": mejor_gbm, "calibrador": calibrador, "categorias": categorias, "p0": p0,
              "variables": VARIABLES, "fecha_corte": FECHA}, SALIDA / "modelo.joblib")
 
