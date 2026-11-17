@@ -12,6 +12,7 @@ Operación:
 Cada contrato tiene dos cosas distintas: su RIESGO (estimado con lo que se sabía al firmar, no cambia) y su ESTADO HOY
 (si ya tuvo adición o prórroga, detectado cada madrugada por el actualizador).
 """
+import json
 import os
 import sys
 from datetime import date, datetime
@@ -83,6 +84,16 @@ def frescura():
 @app.get("/metricas")
 def metricas():
     return uno("SELECT valor FROM metadatos WHERE clave = 'metricas'")["valor"]
+
+
+@app.get("/costo_beneficio")
+def costo_beneficio():
+    """LightGBM frente a regresión logística: costo (tiempo, tamaño, USD) y beneficio (desviados encontrados con el
+    mismo esfuerzo, con bootstrap). Lo genera modelo/costo_beneficio.py en el servidor."""
+    ruta = RUTA_MODELO.parent / "costo_beneficio.json"
+    if not ruta.exists():
+        raise HTTPException(404, "Aún no se ha corrido modelo/costo_beneficio.py")
+    return json.loads(ruta.read_text())
 
 
 @app.get("/importancia")
@@ -187,6 +198,7 @@ def territorio(anio: Optional[int] = None, tipo: Optional[str] = None):
     where, p = _filtros_sql(anio, tipo, None, False)
     return consulta(f"""
         SELECT departamento, count(*) AS contratos, avg(riesgo) AS riesgo_medio,
+               avg(riesgo) FILTER (WHERE censurado = 0) AS riesgo_medio_terminados,
                avg(y) FILTER (WHERE censurado = 0) AS tasa_observada,
                count(*) FILTER (WHERE censurado = 0) AS terminados,
                count(*) FILTER (WHERE riesgo >= 0.5) AS riesgo_alto,
