@@ -31,8 +31,8 @@ ESQUEMA = [
         fecha_detectada date, t_spark timestamp, t_viva timestamp, actualizado timestamptz DEFAULT now())""",
     """CREATE TABLE IF NOT EXISTS actualizaciones (
         ejecutada timestamptz DEFAULT now(), tipo text, desde date, contratos_nuevos int, detalle jsonb)""",
-    # Vista que usan la API y el tablero: el contrato, su riesgo AL FIRMAR y su estado HOY.
-    """CREATE OR REPLACE VIEW v_contratos AS
+    # Vistas que usan la API y el tablero: el contrato, su riesgo AL FIRMAR y su estado HOY.
+    """CREATE OR REPLACE VIEW v_contratos_base AS
        SELECT c.*, coalesce(c.cargado, c.fecha_de_firma) AS llegada,
               (o.id_contrato IS NOT NULL) AS ya_desviado, o.t_viva AS fecha_desviacion,
               coalesce(o.n_adiciones_valor, 0) AS n_adiciones_valor, coalesce(o.dias_adicionados, 0) AS dias_adicionados,
@@ -44,6 +44,20 @@ ESQUEMA = [
                    THEN o.valor_actual / nullif(c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)), 0) - 1 END
                 AS pct_valor_adicionado
        FROM contratos_riesgo c LEFT JOIN desviaciones_observadas o USING (id_contrato)""",
+    # Tamaño de la desviación (solo se muestra; la etiqueta del modelo sigue siendo sí/no):
+    #   valor agregado: < 10 % leve · 10–30 % moderada · 30–45 % alta · ≥ 45 % muy alta (cerca del tope legal del 50 %)
+    #   plazo agregado: < 10 % leve · 10–30 % moderada · 30–100 % alta · ≥ 100 % muy alta (el plazo se duplicó)
+    #   tamaño del contrato = la más grave de las dos; "Sin medir" si se desvió pero no hay con qué calcular el %.
+    """CREATE OR REPLACE VIEW v_contratos AS
+       SELECT b.*,
+              CASE greatest(b.nivel_valor, b.nivel_plazo) WHEN 1 THEN 'Leve' WHEN 2 THEN 'Moderada' WHEN 3 THEN 'Alta'
+                   WHEN 4 THEN 'Muy alta' ELSE CASE WHEN b.ya_desviado THEN 'Sin medir' END END AS tamano
+       FROM (SELECT d.*,
+                    CASE WHEN d.pct_valor_adicionado < 0.10 THEN 1 WHEN d.pct_valor_adicionado < 0.30 THEN 2
+                         WHEN d.pct_valor_adicionado < 0.45 THEN 3 WHEN d.pct_valor_adicionado >= 0.45 THEN 4 END AS nivel_valor,
+                    CASE WHEN d.pct_plazo_adicionado < 0.10 THEN 1 WHEN d.pct_plazo_adicionado < 0.30 THEN 2
+                         WHEN d.pct_plazo_adicionado < 1.00 THEN 3 WHEN d.pct_plazo_adicionado >= 1.00 THEN 4 END AS nivel_plazo
+             FROM v_contratos_base d) b""",
 ]
 
 

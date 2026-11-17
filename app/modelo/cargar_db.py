@@ -55,7 +55,7 @@ def copiar(tabla, cx, columnas, filas):
 
 motor = create_engine(URL)
 with motor.begin() as cx:
-    cx.execute(text("DROP VIEW IF EXISTS resumen_entidades, resumen_departamentos, v_contratos CASCADE"))
+    cx.execute(text("DROP VIEW IF EXISTS resumen_entidades, resumen_departamentos, v_contratos, v_contratos_base CASCADE"))
     punt.to_sql("contratos_riesgo", cx, if_exists="replace", index=False, chunksize=50_000, method=copiar)
     contrib.to_sql("contribuciones_shap", cx, if_exists="replace", index=False, chunksize=50_000, method=copiar)
     variables.to_sql("variables_contrato", cx, if_exists="replace", index=False, chunksize=50_000, method=copiar)
