@@ -1,0 +1,144 @@
+{
+ "fecha_corte": "2026-11-16",
+ "particion": "entrena 2021-2022 · elige y calibra 2023 · prueba 2024 · monitoreo 2025-2026",
+ "configuracion": {
+  "logistica_C": 0.05,
+  "lightgbm": {
+   "n_estimators": 292,
+   "learning_rate": 0.03,
+   "num_leaves": 63,
+   "min_child_samples": 200,
+   "subsample": 0.8,
+   "subsample_freq": 1,
+   "colsample_bytree": 0.8,
+   "reg_lambda": 1.0,
+   "metric": "average_precision",
+   "random_state": 42,
+   "verbose": -1
+  }
+ },
+ "costo": {
+  "servidor": "t3.large (2 vCPU, 8 GB)",
+  "usd_hora": 0.0832,
+  "logistica": {
+   "segundos_elegir": 9.860854556000021,
+   "segundos_entrenar": 2.903461376999985,
+   "segundos_puntuar_2024": 0.28456461899997976,
+   "ms_puntuar_un_contrato": 8.718148000014025,
+   "segundos_explicar_2024": 0.3296138810000002,
+   "bytes_modelo": 17831,
+   "parametros": 200,
+   "hiperparametros_probados": 3,
+   "como_explica": "coeficiente × valor (exacto, lineal)",
+   "usd_elegir_y_entrenar": 0.000294997523784889
+  },
+  "lightgbm": {
+   "segundos_elegir": 44.89661147300001,
+   "segundos_entrenar": 5.580720565999968,
+   "segundos_puntuar_2024": 2.098021799000037,
+   "ms_puntuar_un_contrato": 6.9820569999876625,
+   "segundos_explicar_2024": 354.61485910500005,
+   "bytes_modelo": 2031468,
+   "parametros": 18396,
+   "arboles": 292,
+   "hiperparametros_probados": 4,
+   "como_explica": "SHAP exacto de árboles (pred_contrib)",
+   "usd_elegir_y_entrenar": 0.0011665872293457771
+  }
+ },
+ "prueba_2024": {
+  "n": 43748,
+  "tasa_base": 0.2121696991862485,
+  "logistica": {
+   "pr_auc": 0.43526627389691225,
+   "roc_auc": 0.7261647598569578,
+   "brier_calibrado": 0.14748293861916412,
+   "top5": {
+    "revisados": 2187,
+    "encontrados": 1346,
+    "precision": 0.6154549611339735
+   },
+   "top10": {
+    "revisados": 4375,
+    "encontrados": 2341,
+    "precision": 0.5350857142857143
+   }
+  },
+  "lightgbm": {
+   "pr_auc": 0.46874803961570355,
+   "roc_auc": 0.754498997059867,
+   "brier_calibrado": 0.1423626241283808,
+   "top5": {
+    "revisados": 2187,
+    "encontrados": 1400,
+    "precision": 0.6401463191586648
+   },
+   "top10": {
+    "revisados": 4375,
+    "encontrados": 2529,
+    "precision": 0.5780571428571428
+   }
+  },
+  "extra_encontrados_top10": 188,
+  "extra_encontrados_top5": 54,
+  "logistica_revisa_para_igualar_top10": 4832,
+  "revisiones_extra_logistica": 457
+ },
+ "monitoreo_2025_2026": {
+  "n": 62330,
+  "tasa_base": 0.30308037862987325,
+  "logistica": {
+   "pr_auc": 0.5132364308780286,
+   "roc_auc": 0.7105983908487628,
+   "brier_calibrado": 0.19590489588033733,
+   "top5": {
+    "revisados": 3116,
+    "encontrados": 2070,
+    "precision": 0.6643132220795892
+   },
+   "top10": {
+    "revisados": 6233,
+    "encontrados": 3832,
+    "precision": 0.6147922348788706
+   }
+  },
+  "lightgbm": {
+   "pr_auc": 0.5272782960631948,
+   "roc_auc": 0.719201949947855,
+   "brier_calibrado": 0.19735354076472986,
+   "top5": {
+    "revisados": 3116,
+    "encontrados": 2149,
+    "precision": 0.6896662387676509
+   },
+   "top10": {
+    "revisados": 6233,
+    "encontrados": 3964,
+    "precision": 0.6359698379592491
+   }
+  },
+  "extra_encontrados_top10": 132,
+  "extra_encontrados_top5": 79,
+  "logistica_revisa_para_igualar_top10": 6486,
+  "revisiones_extra_logistica": 253
+ },
+ "bootstrap_2024": {
+  "remuestreos": 1000,
+  "dif_precision_top10": {
+   "media": 0.0425696,
+   "ic95": [
+    0.029485714285714226,
+    0.055542857142857116
+   ],
+   "veces_lightgbm_gana": 1.0
+  },
+  "dif_pr_auc": {
+   "media": 0.03316100738637593,
+   "ic95": [
+    0.026644676636961552,
+    0.03969820599412506
+   ],
+   "veces_lightgbm_gana": 1.0
+  }
+ }
+}

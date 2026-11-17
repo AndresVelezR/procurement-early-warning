@@ -42,6 +42,35 @@ Ese 10 % concentra el **27 %** de todas las desviaciones del año.
 **Qué pesa más (SHAP medio):** tasa histórica de la entidad, precio base, duración pactada, tipo de contrato,
 segmento UNSPSC (qué se compra), departamento, sector, descuento frente al precio base, historial del proveedor.
 
+## Costo-beneficio: LightGBM frente a regresión logística
+
+Medido en el servidor del proyecto (t3.large, 2 vCPU) con `app/modelo/costo_beneficio.py`: misma partición (entrena
+2021–2022, elige y calibra con 2023) y la misma configuración ya elegida. Resultado en `docs/costo_beneficio_2026-11-16.json`
+y en la página técnica «Costo-beneficio del modelo» del tablero.
+
+| | Regresión logística | LightGBM |
+|---|---|---|
+| Desviados encontrados auditando el 10 % de 2024 (4.375 contratos) | 2.341 | **2.529 (+188)** |
+| Desviados encontrados auditando el 10 % de 2025–2026 (6.233) | 3.832 | **3.964 (+132)** |
+| PR-AUC 2024 | 0,435 | **0,469** |
+| Brier 2024 (calibradas con 2023) | 0,1475 | **0,1424** |
+| Elegir configuración / entrenar el final | 9,9 s / 2,9 s | 44,9 s / 5,6 s |
+| Costo en servidor (elegir + entrenar) | US$ 0,0003 | US$ 0,0012 |
+| Puntuar un contrato (mediana de 300) | 8,7 ms | 7,0 ms |
+| Explicar los 43.748 contratos de 2024 | 0,3 s (coeficiente × valor) | 355 s (SHAP, ≈ 8 ms c/u) |
+| Tamaño del modelo | 0,02 MB (200 coeficientes) | 2,03 MB (292 árboles) |
+
+**¿Es suerte?** Bootstrap pareado de 1.000 remuestreos de 2024 (los dos modelos sobre la misma muestra): LightGBM gana
+en el 100 % de los remuestreos; ventaja en precisión top 10 % = +4,3 puntos, IC 95 % [+2,9; +5,6]. En PR-AUC, +0,033
+[+0,027; +0,040].
+
+**Conclusión.** Se queda LightGBM: 188 desviados más por año con el mismo esfuerzo de auditoría (para igualarlo, la
+logística tendría que revisar 457 contratos más), y la ventaja se repite en 2025–2026. El costo en dinero es
+despreciable; el costo real es de complejidad y de explicación: la logística se explica sola, LightGBM necesita SHAP,
+que es el paso más pesado (minutos al reentrenar, milisegundos por consulta). La logística se conserva como
+comparación en cada reentrenamiento y como respaldo. Lo que no se midió: el costo de una auditoría (si cuesta C, igualar
+a LightGBM con la logística cuesta 457 × C más al año).
+
 ## Por qué así (y qué se descartó)
 
 | Decisión | Alternativa descartada | Por qué |
@@ -69,5 +98,8 @@ segmento UNSPSC (qué se compra), departamento, sector, descuento frente al prec
    duplica o triplica la tasa del tipo (suministros: 18,6 % → 43,7 %). Además, la regla por tipo queda 16 puntos debajo.
 2. **"¿Por qué confiar en que funcionará el próximo año?"** → Porque así se evaluó: entrenado con 2021–2022 y probado
    en 2024, un año que el modelo nunca vio. Además las probabilidades se cumplen (calibración en 2024).
-3. **"¿Qué significa un riesgo de 0,7?"** → Que de 100 contratos con ese puntaje, unos 70 terminan con adición o
+3. **"¿Por qué LightGBM y no la regresión logística, que es más simple?"** → Porque con el mismo esfuerzo encuentra
+   188 desviados más en 2024 (+4,3 puntos, IC 95 % [+2,9; +5,6]) y 132 más en 2025–2026, por una décima de centavo de
+   dólar más por entrenamiento. El precio es la explicación: se paga con SHAP exacto.
+4. **"¿Qué significa un riesgo de 0,7?"** → Que de 100 contratos con ese puntaje, unos 70 terminan con adición o
    prórroga (en 2024 fue 74 % para el rango 0,7–0,95).

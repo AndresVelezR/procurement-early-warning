@@ -25,6 +25,9 @@
    Alta y Muy alta, según el % de valor y de plazo agregados. Se toma la más grave de las dos.
 10. **Acceso desde cualquier red:** HTTPS en el puerto 443 con contraseña (`https://<your-ip>.sslip.io`, usuario
    `auditor`). Precios y cifras en formato colombiano (punto de miles, coma decimal).
+11. **Dos vistas en el tablero:** la del auditor y una técnica oculta (interruptor «Equipo técnico» o `?vista=tecnica`)
+   con la evidencia, la operación, el costo-beneficio frente a la logística, SHAP y la metodología. Cada cifra lleva
+   «De dónde sale»: qué contratos entran, qué se cuenta y de qué tabla viene.
 
 ## Resultados
 
@@ -102,6 +105,8 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
 | Ordenar por ID antes de entrenar | Confiar en el orden de Spark | LightGBM muestrea filas; sin orden fijo, dos corridas dan modelos levemente distintos. |
 | Bandas de tamaño: valor <10 %, 10–30 %, 30–45 %, ≥45 %; plazo <10 %, 10–30 %, 30–100 %, ≥100 % | Cambiar la etiqueta a "desviación grande" | El corte 45 % del valor marca la cercanía al tope legal del 50 % (Ley 80, art. 40), donde se amontonan los contratos (5.627 de 16.435 entre 45 % y 55 %); en plazo, ≥100 % es que se duplicó. Cambiar la etiqueta obligaría a reentrenar y reevaluar todo: las bandas informan sin tocar la evidencia. |
 | Acceso por HTTPS (Caddy + Let's Encrypt) con contraseña, dominio `<ip>.sslip.io` e IP fija | Abrir 8501 a internet / pedir a cada red que permita la IP | El 443 casi nunca está bloqueado (la red de la universidad bloqueaba 8501). La contraseña se guarda solo como hash bcrypt cifrado en SSM; la API sigue cerrada. sslip.io evita comprar un dominio para el piloto. |
+| «Estimado vs observado» con los mismos contratos (terminados) y desde 2025 | Riesgo de todos vs tasa de los terminados, todos los años | Comparar grupos distintos no mide nada, y con 2021–2023 el modelo ya conocía el desenlace. Se agregó `riesgo_medio_terminados` a `/territorio` y el gráfico avisa si se eligen años vistos. |
+| Vista técnica oculta en el mismo tablero | Dos aplicaciones | Mismo acceso y mismo despliegue; el auditor no ve métricas que no necesita. Es separación de uso, no de seguridad (todo está tras la contraseña). |
 | Mapa con fondo blanco (sin teselas) | Mapa base de Carto/Mapbox | El mapa base pedía llave de API; para colorear departamentos no hace falta. Límites DANE simplificados (33 departamentos, nombres iguales a SECOP). |
 | Exploración "¿qué pesa en esta alerta?" rotulada como asociación | Presentarla como "si cambia X, baja el riesgo" | Después de la firma esas condiciones ya no se cambian, y el modelo aprende correlaciones: afirmar causalidad sería un error metodológico. Su uso honesto es explicar y revisar procesos parecidos antes de firmar. |
 
