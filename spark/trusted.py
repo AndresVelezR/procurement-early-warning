@@ -111,8 +111,9 @@ def limpiar(ds, df):
         w = Window.partitionBy("id_del_proceso").orderBy(F.desc_nulls_last("fecha_de_ultima_publicaci"),
                                                          F.desc("socrata_id"))
         df = df.withColumn("_rn", F.row_number().over(w)).where("_rn = 1").drop("_rn")
-    return (df.withColumn("anio", F.year(cfg["fecha_principal"]))
-              .withColumn("fecha_corte", F.lit(FECHA)))
+    # La fecha de corte va solo en la ruta (fecha_corte=...), no como columna: repetirla duplicaba la columna en el
+    # catálogo de Glue y Athena rechazaba la tabla.
+    return df.withColumn("anio", F.year(cfg["fecha_principal"]))
 
 
 reporte = {"fecha_corte": FECHA, "datasets": {}}
