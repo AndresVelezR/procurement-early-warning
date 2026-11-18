@@ -1,0 +1,317 @@
+{
+ "fecha_corte": "2026-11-16",
+ "catalogo": [
+  {
+   "Tabla": "refined_historial_actores",
+   "Columnas": 5,
+   "Particionada por": "fecha_corte",
+   "Particiones": 1,
+   "Formato": "parquet",
+   "Ubicación": "refined/historial_actores/"
+  },
+  {
+   "Tabla": "refined_modelo",
+   "Columnas": 50,
+   "Particionada por": "fecha_corte, conjunto",
+   "Particiones": 4,
+   "Formato": "parquet",
+   "Ubicación": "refined/modelo/"
+  },
+  {
+   "Tabla": "trusted_adiciones",
+   "Columnas": 6,
+   "Particionada por": "fecha_corte, anio",
+   "Particiones": 12,
+   "Formato": "parquet",
+   "Ubicación": "trusted/adiciones/"
+  },
+  {
+   "Tabla": "trusted_contratos",
+   "Columnas": 79,
+   "Particionada por": "fecha_corte, anio",
+   "Particiones": 13,
+   "Formato": "parquet",
+   "Ubicación": "trusted/contratos/"
+  },
+  {
+   "Tabla": "trusted_procesos",
+   "Columnas": 60,
+   "Particionada por": "fecha_corte, anio",
+   "Particiones": 13,
+   "Formato": "parquet",
+   "Ubicación": "trusted/procesos/"
+  }
+ ],
+ "zonas": [
+  {
+   "zona": "raw",
+   "dataset": "contratos",
+   "objetos": 201,
+   "bytes": 2148863933
+  },
+  {
+   "zona": "raw",
+   "dataset": "adiciones",
+   "objetos": 256,
+   "bytes": 712039786
+  },
+  {
+   "zona": "raw",
+   "dataset": "procesos",
+   "objetos": 274,
+   "bytes": 2150969551
+  },
+  {
+   "zona": "trusted",
+   "dataset": "contratos",
+   "objetos": 14,
+   "bytes": 2827079804
+  },
+  {
+   "zona": "trusted",
+   "dataset": "adiciones",
+   "objetos": 13,
+   "bytes": 1027301248
+  },
+  {
+   "zona": "trusted",
+   "dataset": "procesos",
+   "objetos": 14,
+   "bytes": 2592752734
+  },
+  {
+   "zona": "refined",
+   "dataset": "modelo",
+   "objetos": 17,
+   "bytes": 28837707
+  },
+  {
+   "zona": "refined",
+   "dataset": "historial_actores",
+   "objetos": 2,
+   "bytes": 4805845
+  }
+ ],
+ "corridas": [
+  {
+   "ejecutores": 2,
+   "trusted_s": 575,
+   "refined_s": 143,
+   "total_s": 855,
+   "vcpu_h": 2.283,
+   "usd": 0.173,
+   "reentreno": false,
+   "inicio": "2026-11-17 22:45",
+   "estado": "Exitosa"
+  },
+  {
+   "ejecutores": 10,
+   "trusted_s": 415,
+   "refined_s": 137,
+   "total_s": 707,
+   "vcpu_h": 2.282,
+   "usd": 0.173,
+   "reentreno": false,
+   "inicio": "2026-11-17 23:00",
+   "estado": "Exitosa"
+  }
+ ],
+ "athena": {
+  "1_tasa_por_conjunto_y_tipo": {
+   "bytes_leidos": 151474,
+   "ms": 571,
+   "sql": "SELECT conjunto, tipo_de_contrato, count(*) AS contratos, round(avg(y), 3) AS tasa_desviacion FROM refined_modelo WHERE fecha_corte = '2026-11-16' AND censurado = 0 GROUP BY 1, 2 ORDER BY 1, 2",
+   "valores": [
+    "conjunto",
+    "tipo_de_contrato",
+    "contratos",
+    "tasa_desviacion",
+    "entrenamiento",
+    "Compraventa",
+    "24957",
+    "0.135",
+    "entrenamiento",
+    "Consultoría",
+    "2498",
+    "0.227",
+    "entrenamiento",
+    "Interventoría",
+    "2854",
+    "0.423",
+    "entrenamiento",
+    "Obra",
+    "11328",
+    "0.342",
+    "entrenamiento",
+    "Suministros",
+    "27050",
+    "0.174",
+    "monitoreo",
+    "Compraventa",
+    "20615",
+    "0.237",
+    "monitoreo",
+    "Consultoría",
+    "2243",
+    "0.394",
+    "monitoreo",
+    "Interventoría",
+    "1602",
+    "0.687",
+    "monitoreo",
+    "Obra",
+    "10746",
+    "0.481",
+    "monitoreo",
+    "Suministros",
+    "27124",
+    "0.252",
+    "prueba",
+    "Compraventa",
+    "14428",
+    "0.148",
+    "prueba",
+    "Consultoría",
+    "1438",
+    "0.289",
+    "prueba",
+    "Interventoría",
+    "1357",
+    "0.56",
+    "prueba",
+    "Obra",
+    "6447",
+    "0.347",
+    "prueba",
+    "Suministros",
+    "20078",
+    "0.186",
+    "validacion",
+    "Compraventa",
+    "14184",
+    "0.138",
+    "validacion",
+    "Consultoría",
+    "1367",
+    "0.263",
+    "validacion",
+    "Interventoría",
+    "2321",
+    "0.492",
+    "validacion",
+    "Obra",
+    "7931",
+    "0.297",
+    "validacion",
+    "Suministros",
+    "18595",
+    "0.172"
+   ]
+  },
+  "2A_adiciones_2024_con_particion": {
+   "bytes_leidos": 535334,
+   "ms": 660,
+   "sql": "SELECT tipo, count(*) AS n FROM trusted_adiciones WHERE fecha_corte = '2026-11-16' AND anio = '2024' GROUP BY 1 ORDER BY 2 DESC LIMIT 5",
+   "valores": [
+    "tipo",
+    "n",
+    "Modificacion General",
+    "630908",
+    "Conclusion",
+    "415750",
+    "No definido",
+    "270698",
+    "Adicion en el valor",
+    "32685",
+    "Reactivación",
+    "24684"
+   ]
+  },
+  "2B_adiciones_2024_sin_particion": {
+   "bytes_leidos": 77779482,
+   "ms": 879,
+   "sql": "SELECT tipo, count(*) AS n FROM trusted_adiciones WHERE fecha_corte = '2026-11-16' AND year(fecharegistro) = 2024 GROUP BY 1 ORDER BY 2 DESC LIMIT 5",
+   "valores": [
+    "tipo",
+    "n",
+    "Modificacion General",
+    "630908",
+    "Conclusion",
+    "415750",
+    "No definido",
+    "270698",
+    "Adicion en el valor",
+    "32685",
+    "Reactivación",
+    "24684"
+   ]
+  },
+  "3C_contratos_una_columna": {
+   "bytes_leidos": 22561819,
+   "ms": 1146,
+   "sql": "SELECT approx_percentile(valor_del_contrato, 0.5) AS valor_mediano FROM trusted_contratos WHERE fecha_corte = '2026-11-16'",
+   "valores": [
+    "valor_mediano",
+    "1.978730088309678E7"
+   ]
+  },
+  "3D_contratos_ocho_columnas": {
+   "bytes_leidos": 1446573781,
+   "ms": 3072,
+   "sql": "SELECT approx_percentile(valor_del_contrato, 0.5) AS valor_mediano, count(DISTINCT nit_entidad) AS entidades, count(DISTINCT departamento) AS deptos, count(DISTINCT tipo_de_contrato) AS tipos, count(DISTINCT modalidad_de_contratacion) AS modalidades, max(fecha_de_firma) AS ultima_firma, max(length(descripcion_del_proceso)) AS desc_max, max(length(objeto_del_contrato)) AS objeto_max FROM trusted_contratos WHERE fecha_corte = '2026-11-16'",
+   "valores": [
+    "valor_mediano",
+    "entidades",
+    "deptos",
+    "tipos",
+    "modalidades",
+    "ultima_firma",
+    "desc_max",
+    "objeto_max",
+    "2.0317523429472793E7",
+    "5126",
+    "34",
+    "24",
+    "15",
+    "2026-11-15 12:06:49.292",
+    "300",
+    "500"
+   ]
+  },
+  "4_entidades_mas_desviadas_2024": {
+   "bytes_leidos": 224365,
+   "ms": 546,
+   "sql": "SELECT nombre_entidad, count(*) AS contratos, sum(y) AS desviados, round(avg(y), 3) AS tasa FROM refined_modelo WHERE fecha_corte = '2026-11-16' AND conjunto = 'prueba' AND censurado = 0 GROUP BY 1 HAVING count(*) >= 100 ORDER BY tasa DESC LIMIT 5",
+   "valores": [
+    "nombre_entidad",
+    "contratos",
+    "desviados",
+    "tasa",
+    "SUBRED INTEGRADA DE SERVICIOS DE SALUD NORTE E.S.E. (OFICIAL)",
+    "172",
+    "127",
+    "0.738",
+    "INVIAS",
+    "636",
+    "425",
+    "0.668",
+    "DISTRITO ESPECIAL DE CIENCIA TECNOLOGIA E INNOVACION DE MEDELLIN",
+    "117",
+    "78",
+    "0.667",
+    "GOBERNACION DEL MAGDALENA",
+    "125",
+    "66",
+    "0.528",
+    "SENA REGIONAL NARIÑO Grupo de Apoyo Administrativo Mixto",
+    "102",
+    "51",
+    "0.5"
+   ]
+  }
+ },
+ "precios": {
+  "usd_vcpu_hora": 0.052624,
+  "usd_gb_hora": 0.0057785
+ }
+}
