@@ -15,6 +15,7 @@ Cada contrato tiene dos cosas distintas: su RIESGO (estimado con lo que se sabí
 import json
 import os
 import sys
+import time
 from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
@@ -26,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from comun import en_linea, seguimiento  # noqa: E402
+from comun import en_linea, normas, seguimiento  # noqa: E402
 from comun.caracteristicas import CATEGORICAS, NUMERICAS  # noqa: E402
 from comun.puntuacion import puntuar  # noqa: E402
 
@@ -66,6 +67,18 @@ def salud():
     return {"estado": "ok", "contratos_puntuados": n, "modelo_cargado": RUTA_MODELO.exists()}
 
 
+_PUBLICADO = {"t": 0.0, "v": {}}
+
+
+def secop_publicado():
+    """Cuándo republicó datos.gov.co cada dataset (se consulta como mucho cada 30 minutos)."""
+    if time.time() - _PUBLICADO["t"] > 1800:
+        secop, _ = secop_y_sal()
+        _PUBLICADO["v"] = {"contratos": secop.publicado(en_linea.CONTRATOS), "adiciones": secop.publicado(seguimiento.ADICIONES)}
+        _PUBLICADO["t"] = time.time()
+    return _PUBLICADO["v"]
+
+
 @app.get("/frescura")
 def frescura():
     corte = uno("SELECT valor #>> '{}' AS f FROM metadatos WHERE clave = 'fecha_corte'")
@@ -76,6 +89,7 @@ def frescura():
     ult = uno("SELECT ejecutada, tipo, contratos_nuevos FROM actualizaciones WHERE tipo IN ('diaria', 'corte') "
               "ORDER BY ejecutada DESC LIMIT 1")
     return {"fecha_corte_modelo": corte["f"] if corte else None, "ultima_actualizacion": ult,
+            "secop_publicado": secop_publicado(),
             "ultimo_seguimiento": seg,
             "vigentes_ya_desviados": uno("SELECT count(*) AS n FROM v_contratos WHERE censurado = 1 AND ya_desviado")["n"],
             **firmas, "contratos_vigentes": uno("SELECT count(*) AS n FROM contratos_riesgo WHERE censurado = 1")["n"]}
@@ -96,6 +110,16 @@ def costo_beneficio():
     return json.loads(ruta.read_text())
 
 
+@app.get("/diagnostico")
+def diagnostico():
+    """Curva de aprendizaje, curva de validación (número de árboles) y errores por segmento en 2024.
+    Lo genera modelo/diagnostico.py en el servidor."""
+    ruta = RUTA_MODELO.parent / "diagnostico.json"
+    if not ruta.exists():
+        raise HTTPException(404, "Aún no se ha corrido modelo/diagnostico.py")
+    return json.loads(ruta.read_text())
+
+
 @app.get("/importancia")
 def importancia():
     return consulta("SELECT * FROM importancia_variables ORDER BY importancia_shap DESC")
@@ -110,15 +134,20 @@ def filtros():
 COLS_LISTA = """id_contrato, nombre_entidad, nit_entidad, tipo_de_contrato, modalidad_de_contratacion, departamento,
                 anio_firma, fecha_de_firma, precio_base, duracion_pactada_dias, riesgo, percentil_en_anio,
                 motivo_1, motivo_2, motivo_3, censurado, y, origen, llegada, ya_desviado, fecha_desviacion,
-                n_adiciones_valor, dias_adicionados, pct_valor_adicionado, pct_plazo_adicionado, tamano"""
+                n_adiciones_valor, dias_adicionados, pct_valor_adicionado, pct_plazo_adicionado, tamano,
+                valor_inicial, valor_actual, pct_valor_smmlv, excede_tope, regimen_especial, cargado"""
 
 
 def _filtros_sql(anio, tipo, departamento, solo_vigentes, estado=None):
     cond, p = ["1=1"], {}
     if estado == "alerta":          # aún sin adición ni prórroga: donde el auditor todavía llega a tiempo
         cond.append("NOT ya_desviado")
+    elif estado == "abierto":       # en ejecución y aún sin adición ni prórroga
+        cond.append("censurado = 1 AND NOT ya_desviado")
     elif estado == "desviado":
         cond.append("ya_desviado")
+    elif estado == "tope":          # adición > 50 % en SMMLV donde aplica la Ley 80 (comun/normas.py)
+        cond.append("excede_tope")
     if anio is not None:
         cond.append("anio_firma = :anio"); p["anio"] = anio
     if tipo:
@@ -132,18 +161,21 @@ def _filtros_sql(anio, tipo, departamento, solo_vigentes, estado=None):
 
 @app.get("/ranking")
 def ranking(anio: Optional[int] = None, tipo: Optional[str] = None, departamento: Optional[str] = None,
-            solo_vigentes: bool = False, estado: Optional[str] = Query(None, pattern="^(alerta|desviado)$"),
-            limite: int = Query(100, le=5000)):
+            solo_vigentes: bool = False, estado: Optional[str] = Query(None, pattern="^(alerta|abierto|desviado|tope)$"),
+            nit: Optional[str] = None, limite: int = Query(100, le=5000)):
     """Contratos ordenados de mayor a menor riesgo: la lista de priorización para auditoría.
     estado=alerta: solo los que aún no se desvían; estado=desviado: solo los que ya se desviaron."""
     where, p = _filtros_sql(anio, tipo, departamento, solo_vigentes, estado)
+    if nit:
+        where += " AND nit_entidad = :nit"
+        p["nit"] = nit
     return consulta(f"SELECT {COLS_LISTA} FROM v_contratos WHERE {where} "
                     f"ORDER BY riesgo DESC, puntaje_crudo DESC LIMIT :limite", limite=limite, **p)
 
 
 @app.get("/bandeja")
 def bandeja(dias: int = Query(7, ge=1, le=90), tipo: Optional[str] = None, departamento: Optional[str] = None,
-            estado: Optional[str] = Query(None, pattern="^(alerta|desviado)$"), limite: int = Query(200, le=5000)):
+            estado: Optional[str] = Query(None, pattern="^(alerta|abierto|desviado|tope)$"), limite: int = Query(200, le=5000)):
     """Contratos que LLEGARON al sistema en los últimos `dias` días (por firma reciente o por publicación tardía),
     de mayor a menor riesgo. La ventana se cuenta desde la llegada más reciente."""
     where, p = _filtros_sql(None, tipo, departamento, False, estado)
@@ -164,6 +196,8 @@ def contrato(id_contrato: str):
     fila = uno("SELECT * FROM v_contratos WHERE id_contrato = :i", i=id_contrato)
     if not fila:
         raise HTTPException(404, "Contrato no encontrado en la base (prueba con /consultar para buscarlo en vivo)")
+    fila["tope"] = normas.tope_legal(fila.get("tipo_de_contrato"), fila.get("modalidad_de_contratacion"),
+                                     fila.get("pct_valor_smmlv"))
     contrib = uno("SELECT * FROM contribuciones_shap WHERE id_contrato = :i", i=id_contrato) or {}
     contrib.pop("id_contrato", None)
     variables = uno("SELECT * FROM variables_contrato WHERE id_contrato = :i", i=id_contrato) or {}
@@ -171,9 +205,21 @@ def contrato(id_contrato: str):
 
 
 @app.get("/entidades")
-def entidades(limite: int = Query(50, le=1000), min_contratos: int = 20):
-    return consulta("SELECT * FROM resumen_entidades WHERE contratos >= :m ORDER BY riesgo_medio DESC LIMIT :l",
-                    m=min_contratos, l=limite)
+def entidades(limite: int = Query(50, le=1000), min_contratos: int = 20, anio: Optional[int] = None,
+              tipo: Optional[str] = None, departamento: Optional[str] = None):
+    """Entidades con los mismos filtros del tablero, ordenadas por alertas abiertas (contratos en ejecución con
+    riesgo alto y aún sin desviación: donde una auditoría todavía llega a tiempo)."""
+    where, p = _filtros_sql(anio, tipo, departamento, False)
+    return consulta(f"""
+        SELECT nit_entidad, max(nombre_entidad) AS nombre_entidad, max(departamento) AS departamento,
+               count(*) AS contratos, avg(riesgo) AS riesgo_medio,
+               avg(y) FILTER (WHERE censurado = 0) AS tasa_observada,
+               count(*) FILTER (WHERE censurado = 1 AND riesgo >= 0.5 AND NOT ya_desviado) AS alertas_abiertas,
+               count(*) FILTER (WHERE ya_desviado) AS ya_desviados,
+               count(*) FILTER (WHERE excede_tope) AS excede_tope,
+               sum(valor_inicial) AS valor_inicial_total
+        FROM v_contratos WHERE {where} GROUP BY nit_entidad HAVING count(*) >= :m
+        ORDER BY alertas_abiertas DESC, riesgo_medio DESC LIMIT :l""", m=min_contratos, l=limite, **p)
 
 
 @app.get("/entidades/{nit}")
@@ -206,6 +252,8 @@ def territorio(anio: Optional[int] = None, tipo: Optional[str] = None):
                count(*) FILTER (WHERE censurado = 1 AND riesgo >= 0.5 AND NOT ya_desviado) AS alertas_vigentes,
                avg(CASE WHEN ya_desviado THEN 1.0 ELSE 0.0 END) FILTER (WHERE censurado = 1) AS vigentes_ya_desviados,
                count(*) FILTER (WHERE tamano = 'Muy alta') AS desviaciones_muy_altas,
+               count(*) FILTER (WHERE ya_desviado) AS ya_desviados,
+               count(*) FILTER (WHERE excede_tope) AS excede_tope,
                sum(precio_base) AS precio_base_total
         FROM v_contratos WHERE {where} GROUP BY departamento ORDER BY contratos DESC""", **p)
 
@@ -234,10 +282,29 @@ def desenlace(secop, id_contrato: str) -> dict:
     c = secop.contrato(id_contrato) or {}
     dias = en_linea._numero(c.get("dias_adicionados")) or 0
     n_valor = sum(1 for a in adic if a.get("tipo") == "Adicion en el valor")
+    fechas = sorted(a["fecharegistro"] for a in adic if a.get("tipo") == "Adicion en el valor" and a.get("fecharegistro"))
     return {"ya_desviado": bool(n_valor or dias > 0), "adiciones_en_valor": n_valor,
+            "primera_adicion": fechas[0] if fechas else None,
             "otras_modificaciones": [a.get("tipo") for a in adic if a.get("tipo") != "Adicion en el valor"][:10],
             "dias_adicionados": dias, "valor_actual": en_linea._numero(c.get("valor_del_contrato")),
             "estado_contrato": en_linea._texto(c.get("estado_contrato"))}
+
+
+def valores(r: dict, d: dict) -> dict:
+    """Valor y plazo: lo pactado al firmar, lo que hay hoy y dónde queda frente a la ley (comun/normas.py)."""
+    f, v = r["ficha"], r["variables"]
+    pb, desc = f.get("precio_base"), v.get("descuento_adjudicacion") or 0
+    inicial = pb * (1 - desc) if pb and pb > 0 and 0 <= desc < 1 else None
+    actual = d.get("valor_actual") if d.get("adiciones_en_valor") else inicial
+    pct = actual / inicial - 1 if inicial and actual and d.get("adiciones_en_valor") else None
+    pct = pct if pct is not None and 0 <= pct <= 5 else None
+    anio_adic = int(d["primera_adicion"][:4]) if d.get("primera_adicion") else None
+    smmlv = normas.pct_en_smmlv(inicial, f.get("anio_firma"), actual, anio_adic) if pct is not None else None
+    plazo, dias = v.get("duracion_pactada_dias"), d.get("dias_adicionados") or 0
+    return {"valor_inicial": inicial, "valor_actual": actual, "adicionado": (actual - inicial) if pct is not None else 0,
+            "pct_valor": pct, "pct_valor_smmlv": smmlv, "plazo_inicial_dias": plazo, "dias_prorroga": dias,
+            "pct_plazo": dias / plazo if plazo and dias else None,
+            "tope": normas.tope_legal(v.get("tipo_de_contrato"), v.get("modalidad_de_contratacion"), smmlv)}
 
 
 @app.get("/consultar")
@@ -276,7 +343,8 @@ def consultar(ref: str = Query(..., description="ID del contrato (CO1.PCCNTR...)
                        "FROM v_contratos WHERE id_contrato = :i", i=r["ficha"]["id_contrato"])
         r["en_base"] = guardado
         # Lo que pasó DESPUÉS de la firma, leído de SECOP en este momento (no entra al modelo: no hay fuga).
-        r["desenlace"] = desenlace(secop, r["ficha"]["id_contrato"])
+        r["desenlace"] = d = desenlace(secop, r["ficha"]["id_contrato"])
+        r["valores"] = valores(r, d)
         resultados.append(r)
     return {"referencia": ref, "consultado": datetime.now().isoformat(timespec="seconds"), "resultados": resultados}
 

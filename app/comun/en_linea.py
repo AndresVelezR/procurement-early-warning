@@ -13,7 +13,7 @@ import math
 import os
 import re
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 import requests
 
@@ -57,6 +57,17 @@ class Secop:
                     raise
                 time.sleep(_espera * 2 ** intento)
         return []
+
+    def publicado(self, dataset: str) -> str | None:
+        """Cuándo publicó datos.gov.co la última versión del dataset (rowsUpdatedAt, UTC). Se reemplaza entero una
+        vez al día; un contrato firmado hoy aparece cuando la entidad lo registra Y el dataset se republica."""
+        try:
+            r = self.s.get(f"https://www.datos.gov.co/api/views/{dataset}.json", timeout=20)
+            r.raise_for_status()
+            t = r.json().get("rowsUpdatedAt")
+            return datetime.fromtimestamp(t, timezone.utc).isoformat() if t else None
+        except (requests.RequestException, ValueError):
+            return None
 
     def contrato(self, id_contrato: str) -> dict | None:
         filas = self.consultar(CONTRATOS, id_contrato=id_contrato)
