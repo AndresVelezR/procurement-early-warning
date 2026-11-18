@@ -43,8 +43,8 @@
 
 | | Tasa base | Precisión top 10 % | Lift | PR-AUC |
 |---|---|---|---|---|
-| Prueba 2024 | 21,2 % | 57,8 % | 2,7× | 0,469 |
-| **Monitoreo 2025–2026 (ya terminados)** | **30,3 %** | **63,6 %** | **2,1×** | **0,527** |
+| Prueba 2024 | 21,2 % | 57,1 % | 2,7× | 0,467 |
+| **Monitoreo 2025–2026 (ya terminados)** | **30,3 %** | **63,5 %** | **2,1×** | **0,527** |
 
 **Hallazgo: la subida es real, no un artefacto.** Riesgo de la comparación: en 2025 solo han terminado los
 contratos cortos, así que la tasa podría subir solo por la mezcla. Se compara con la misma regla un año antes:
@@ -58,23 +58,25 @@ Misma duración mediana y **todos los tramos suben**: el cambio es de comportami
 (12,5 % → 23,3 %); las adiciones en valor no suben. Hipótesis (no comprobada): la Ley de Garantías de 2026
 (8-nov-2025 a 21-jun-2026) restringe la contratación directa nueva y las entidades prorrogan lo existente.
 
-**En 2025–2026 también le gana a las reglas:** mejor regla 49,9 % de precisión top 10 %, regresión logística 61,5 %,
-LightGBM 63,6 %.
+**En 2025–2026 también le gana a las reglas:** mejor regla 49,9 % de precisión top 10 %, regresión logística 61,8 %,
+LightGBM 63,5 %. **Random Forest llega a 66,5 % (PR-AUC 0,548):** en estos años queda arriba del LightGBM de
+evaluación. LightGBM se eligió con 2023, la regla fijada de antemano; este monitoreo no se usa para elegir (ver fase 3,
+«Lo que hay que decir sin rodeos»).
 
-**Modelo operativo (el desplegado):** misma configuración, entrena 2021–2023 (113.085 contratos, 227 árboles),
+**Modelo operativo (el desplegado):** misma configuración, entrena 2021–2023 (113.085 contratos, 117 árboles),
 freno y calibración con 2024, validado con los 62.330 de 2025–2026 ya terminados:
 
 | En 2025–2026 | Precisión top 10 % | PR-AUC | Brier |
 |---|---|---|---|
-| Modelo de evaluación (2021–2022) | 63,1 % | 0,516 | 0,197 |
-| **Modelo operativo (2021–2023)** | **66,1 %** | **0,546** | **0,190** |
+| Modelo de evaluación (2021–2022) | 63,3 % | 0,519 | 0,198 |
+| **Modelo operativo (2021–2023)** | **65,6 %** | **0,543** | **0,190** |
 | Mejor regla (por tipo) | 49,9 % | — | — |
 
-Ordena mejor que el de evaluación, pero **subestima ~10 puntos** (dice 0,38 → se desvía 49,6 %), coherente con la
+Ordena mejor que el de evaluación, pero **subestima ~10 puntos** (dice 0,37 → se desvía 49,6 %), coherente con la
 subida real de la tasa. **Recalibración reciente:** se recalibró con los firmados en
 2025-S1 ya terminados (18.032) y se comprobó con los firmados desde julio de 2025 (44.298, no usados para
-recalibrar): Brier 0,1986 → 0,1920, así que quedó en uso (la regla la decide el código, no una persona). Mejora,
-pero aún subestima (dice 0,39 → se desvía 52 %) porque la tasa siguió subiendo (31,9 % en la comprobación). Lectura
+recalibrar): Brier 0,1990 → 0,1925, así que quedó en uso (la regla la decide el código, no una persona). Mejora,
+pero aún subestima (dice 0,39 → se desvía 53 %) porque la tasa siguió subiendo (31,9 % en la comprobación). Lectura
 honesta: el riesgo sirve para **ordenar**; como probabilidad absoluta es un piso. El orden no cambia al recalibrar.
 
 **Seguimiento en vivo (17-nov):** 57.151 contratos con desviación registrada. De los 31.750 vigentes o nuevos, ya
@@ -87,8 +89,8 @@ inicial y **5.627 quedan entre 45 % y 55 %**: se amontonan justo en el tope del 
 **Paridad (1.000 contratos de 2024 recalculados en vivo × 31 variables): 100 % de coincidencia, 0 diferencias.**
 La consulta en vivo calcula exactamente lo mismo que Spark.
 
-**Pruebas de humo: 14/14** (`./infra/probar_app.sh`), incluida la consulta en vivo y que la base no sea accesible
-desde internet.
+**Pruebas de humo: 23/23 el 18-nov** (`./infra/probar_app.sh`; 22 más la de HTTPS), incluidas la consulta en vivo,
+la búsqueda de hiperparámetros, el impacto, la evidencia del lago y que la base no sea accesible desde internet.
 
 ## Arquitectura
 

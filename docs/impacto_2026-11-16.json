@@ -1,0 +1,737 @@
+{
+ "fecha_corte": "2026-11-16",
+ "modelo": "evaluación (entrena 2021-2022, nunca vio 2024 ni 2025-2026)",
+ "supuestos": {
+  "horas_por_revision": 8,
+  "pesos_adicionados": "valor hoy en SECOP - (precio base × (1 - descuento)); solo adiciones con % plausible (0 a 500 %)",
+  "azar": "valor esperado de escoger los mismos k contratos al azar (situación sin modelo)",
+  "regla": "ordenar por la tasa de desviación del tipo de contrato en 2021-2022"
+ },
+ "prueba_2024": {
+  "n": 43748,
+  "totales": {
+   "desviados": 9282,
+   "pesos": 420858307505.99,
+   "dias": 448798.0
+  },
+  "pesos_medibles": 2978,
+  "con_adicion": 3685,
+  "capacidades": [
+   {
+    "capacidad": 0.01,
+    "revisiones": 437,
+    "modelo": {
+     "desviados": 334,
+     "pesos": 14485636320.860027,
+     "dias": 26363.0
+    },
+    "regla_tipo": {
+     "desviados": 229,
+     "pesos": 1684756779.5700037,
+     "dias": 27104.0
+    },
+    "azar": {
+     "desviados": 92.7181585443906,
+     "pesos": 4203965447.108842,
+     "dias": 4483.055819694615
+    },
+    "cobertura_modelo": {
+     "desviados": 0.035983624218918334,
+     "pesos": 0.03441927143294862,
+     "dias": 0.0587413491147465
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.3083832335329342,
+     "azar": 4.713208360267184,
+     "regla_tipo": 1.908296943231441
+    },
+    "revisiones_azar_para_igualar": 1574.2115923292395,
+    "horas_ahorradas": 9097.692738633916
+   },
+   {
+    "capacidad": 0.02,
+    "revisiones": 875,
+    "modelo": {
+     "desviados": 620,
+     "pesos": 47197247171.22003,
+     "dias": 50257.0
+    },
+    "regla_tipo": {
+     "desviados": 479,
+     "pesos": 9210959891.74,
+     "dias": 48592.0
+    },
+    "azar": {
+     "desviados": 185.64848678796744,
+     "pesos": 8417550952.449055,
+     "dias": 8976.370348358781
+    },
+    "cobertura_modelo": {
+     "desviados": 0.06679594914889032,
+     "pesos": 0.1121452192565981,
+     "dias": 0.11198133681522644
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.4112903225806452,
+     "azar": 4.713208360267184,
+     "regla_tipo": 1.826722338204593
+    },
+    "revisiones_azar_para_igualar": 2922.189183365654,
+    "horas_ahorradas": 16377.513466925233
+   },
+   {
+    "capacidad": 0.05,
+    "revisiones": 2187,
+    "modelo": {
+     "desviados": 1409,
+     "pesos": 132401309478.68002,
+     "dias": 117646.0
+    },
+    "regla_tipo": {
+     "desviados": 1033,
+     "pesos": 49158342478.48005,
+     "dias": 99413.0
+    },
+    "azar": {
+     "desviados": 464.0151321203255,
+     "pesos": 21039067352.00695,
+     "dias": 22435.796516412178
+    },
+    "cobertura_modelo": {
+     "desviados": 0.1517991812109459,
+     "pesos": 0.31459830331802485,
+     "dias": 0.2621357492680449
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.5521646557842441,
+     "azar": 4.713208360267184,
+     "regla_tipo": 2.117134559535334
+    },
+    "revisiones_azar_para_igualar": 6640.910579616462,
+    "horas_ahorradas": 35631.2846369317
+   },
+   {
+    "capacidad": 0.1,
+    "revisiones": 4375,
+    "modelo": {
+     "desviados": 2499,
+     "pesos": 224687626218.16006,
+     "dias": 188994.0
+    },
+    "regla_tipo": {
+     "desviados": 1810,
+     "pesos": 141289968753.31,
+     "dias": 141818.0
+    },
+    "azar": {
+     "desviados": 928.2424339398373,
+     "pesos": 42087754762.24528,
+     "dias": 44881.85174179391
+    },
+    "cobertura_modelo": {
+     "desviados": 0.2692307692307692,
+     "pesos": 0.5338795081643057,
+     "dias": 0.4211115022794219
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.7507002801120448,
+     "azar": 4.713208360267184,
+     "regla_tipo": 2.4171270718232045
+    },
+    "revisiones_azar_para_igualar": 11778.307692307693,
+    "horas_ahorradas": 59226.461538461546
+   },
+   {
+    "capacidad": 0.2,
+    "revisiones": 8750,
+    "modelo": {
+     "desviados": 4132,
+     "pesos": 301953292313.12006,
+     "dias": 268335.0
+    },
+    "regla_tipo": {
+     "desviados": 3268,
+     "pesos": 227433893764.87006,
+     "dias": 273175.0
+    },
+    "azar": {
+     "desviados": 1856.4848678796745,
+     "pesos": 84175509524.49055,
+     "dias": 89763.70348358781
+    },
+    "cobertura_modelo": {
+     "desviados": 0.4451626804567981,
+     "pesos": 0.7174701958540344,
+     "dias": 0.597897049452092
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 2.1176185866408517,
+     "azar": 4.713208360267184,
+     "regla_tipo": 2.6774785801713588
+    },
+    "revisiones_azar_para_igualar": 19474.976944624002,
+    "horas_ahorradas": 85799.81555699202
+   },
+   {
+    "capacidad": 0.3,
+    "revisiones": 13124,
+    "modelo": {
+     "desviados": 5415,
+     "pesos": 366510990819.26,
+     "dias": 316505.0
+    },
+    "regla_tipo": {
+     "desviados": 4347,
+     "pesos": 264891899312.55005,
+     "dias": 301698.0
+    },
+    "azar": {
+     "desviados": 2784.5151321203257,
+     "pesos": 126253644228.50446,
+     "dias": 134635.29651641217
+    },
+    "cobertura_modelo": {
+     "desviados": 0.5833872010342599,
+     "pesos": 0.8708655247681989,
+     "dias": 0.7052281872913873
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 2.423638042474608,
+     "azar": 4.713208360267184,
+     "regla_tipo": 3.01909362778928
+    },
+    "revisiones_azar_para_igualar": 25522.023270846803,
+    "horas_ahorradas": 99184.18616677442
+   }
+  ]
+ },
+ "monitoreo_2025_2026": {
+  "n": 62330,
+  "totales": {
+   "desviados": 18891,
+   "pesos": 374280321824.75006,
+   "dias": 1232939.0
+  },
+  "pesos_medibles": 3527,
+  "con_adicion": 4412,
+  "capacidades": [
+   {
+    "capacidad": 0.01,
+    "revisiones": 623,
+    "modelo": {
+     "desviados": 511,
+     "pesos": 47324304496.67998,
+     "dias": 47455.0
+    },
+    "regla_tipo": {
+     "desviados": 397,
+     "pesos": 1015020743.6199992,
+     "dias": 46917.0
+    },
+    "azar": {
+     "desviados": 188.81907588641104,
+     "pesos": 3741001772.7710457,
+     "dias": 12323.455751644473
+    },
+    "cobertura_modelo": {
+     "desviados": 0.027049917950346725,
+     "pesos": 0.1264408031551248,
+     "dias": 0.0384893332111321
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.2191780821917808,
+     "azar": 3.299454766820179,
+     "regla_tipo": 1.5692695214105794
+    },
+    "revisiones_azar_para_igualar": 1686.0213858451116,
+    "horas_ahorradas": 8504.171086760893
+   },
+   {
+    "capacidad": 0.02,
+    "revisiones": 1247,
+    "modelo": {
+     "desviados": 961,
+     "pesos": 62135280032.89996,
+     "dias": 96083.0
+    },
+    "regla_tipo": {
+     "desviados": 827,
+     "pesos": 4731055645.669992,
+     "dias": 105203.0
+    },
+    "azar": {
+     "desviados": 377.94123215145197,
+     "pesos": 7488008363.796941,
+     "dias": 24666.692331140704
+    },
+    "cobertura_modelo": {
+     "desviados": 0.050870785029908425,
+     "pesos": 0.16601268196513327,
+     "dias": 0.07793005168949964
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.2976066597294484,
+     "azar": 3.299454766820179,
+     "regla_tipo": 1.5078597339782345
+    },
+    "revisiones_azar_para_igualar": 3170.7760309141922,
+    "horas_ahorradas": 15390.208247313538
+   },
+   {
+    "capacidad": 0.05,
+    "revisiones": 3116,
+    "modelo": {
+     "desviados": 2161,
+     "pesos": 105371703475.82997,
+     "dias": 223612.0
+    },
+    "regla_tipo": {
+     "desviados": 1686,
+     "pesos": 49016082333.7401,
+     "dias": 191733.0
+    },
+    "azar": {
+     "desviados": 944.398459810685,
+     "pesos": 18711013682.11008,
+     "dias": 61637.05958607412
+    },
+    "cobertura_modelo": {
+     "desviados": 0.11439309724207294,
+     "pesos": 0.28153150815438366,
+     "dias": 0.181365014814196
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.4419250347061545,
+     "azar": 3.299454766820179,
+     "regla_tipo": 1.848161328588375
+    },
+    "revisiones_azar_para_igualar": 7130.121751098407,
+    "horas_ahorradas": 32112.974008787256
+   },
+   {
+    "capacidad": 0.1,
+    "revisiones": 6233,
+    "modelo": {
+     "desviados": 3959,
+     "pesos": 182995509609.25,
+     "dias": 378237.0
+    },
+    "regla_tipo": {
+     "desviados": 3108,
+     "pesos": 114924759769.59007,
+     "dias": 302279.0
+    },
+    "azar": {
+     "desviados": 1889.1,
+     "pesos": 37428032182.475006,
+     "dias": 123293.9
+    },
+    "cobertura_modelo": {
+     "desviados": 0.20957069503996612,
+     "pesos": 0.4889263446100549,
+     "dias": 0.3067767342909909
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.5743874715837332,
+     "azar": 3.299454766820179,
+     "regla_tipo": 2.0054697554697554
+    },
+    "revisiones_azar_para_igualar": 13062.541421841088,
+    "horas_ahorradas": 54636.3313747287
+   },
+   {
+    "capacidad": 0.2,
+    "revisiones": 12466,
+    "modelo": {
+     "desviados": 7004,
+     "pesos": 283555039010.1601,
+     "dias": 593234.0
+    },
+    "regla_tipo": {
+     "desviados": 6317,
+     "pesos": 146326027069.23007,
+     "dias": 613501.0
+    },
+    "azar": {
+     "desviados": 3778.2,
+     "pesos": 74856064364.95001,
+     "dias": 246587.8
+    },
+    "cobertura_modelo": {
+     "desviados": 0.3707585622783336,
+     "pesos": 0.7576007138920052,
+     "dias": 0.48115437990038434
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.7798400913763563,
+     "azar": 3.299454766820179,
+     "regla_tipo": 1.97340509735634
+    },
+    "revisiones_azar_para_igualar": 23109.381186808532,
+    "horas_ahorradas": 85147.04949446826
+   },
+   {
+    "capacidad": 0.3,
+    "revisiones": 18699,
+    "modelo": {
+     "desviados": 9556,
+     "pesos": 320884627413.0901,
+     "dias": 747438.0
+    },
+    "regla_tipo": {
+     "desviados": 8336,
+     "pesos": 214510296207.14005,
+     "dias": 728823.0
+    },
+    "azar": {
+     "desviados": 5667.3,
+     "pesos": 112284096547.42502,
+     "dias": 369881.7
+    },
+    "cobertura_modelo": {
+     "desviados": 0.5058493462495368,
+     "pesos": 0.8573376923709563,
+     "dias": 0.6062246388507461
+    },
+    "revisiones_por_hallazgo": {
+     "modelo": 1.9567810799497698,
+     "azar": 3.299454766820179,
+     "regla_tipo": 2.243162188099808
+    },
+    "revisiones_azar_para_igualar": 31529.58975173363,
+    "horas_ahorradas": 102644.71801386905
+   }
+  ]
+ },
+ "umbrales_2024": {
+  "cortes": [
+   {
+    "umbral": 0.2,
+    "marcados": 15741,
+    "pct_marcados": 0.3598107342049922,
+    "precision": 0.3809160790292866,
+    "cobertura": 0.6459814695108813
+   },
+   {
+    "umbral": 0.3,
+    "marcados": 7234,
+    "pct_marcados": 0.16535613056596873,
+    "precision": 0.4995852916781863,
+    "cobertura": 0.38935574229691877
+   },
+   {
+    "umbral": 0.4,
+    "marcados": 4357,
+    "pct_marcados": 0.0995931242571089,
+    "precision": 0.5724122102364012,
+    "cobertura": 0.268692092221504
+   },
+   {
+    "umbral": 0.5,
+    "marcados": 2587,
+    "pct_marcados": 0.05913413184602725,
+    "precision": 0.6269810591418632,
+    "cobertura": 0.17474682180564532
+   },
+   {
+    "umbral": 0.6,
+    "marcados": 644,
+    "pct_marcados": 0.014720672945048916,
+    "precision": 0.7236024844720497,
+    "cobertura": 0.050204697263520795
+   },
+   {
+    "umbral": 0.7,
+    "marcados": 412,
+    "pct_marcados": 0.009417573374782847,
+    "precision": 0.7621359223300971,
+    "cobertura": 0.033828916181857356
+   }
+  ],
+  "niveles": [
+   {
+    "nivel": "Alto",
+    "contratos": 2587,
+    "pct": 0.05913413184602725,
+    "tasa_observada": 0.6269810591418632,
+    "pct_desviados": 0.17474682180564532
+   },
+   {
+    "nivel": "Medio",
+    "contratos": 4647,
+    "pct": 0.10622199871994148,
+    "tasa_observada": 0.4286636539703034,
+    "pct_desviados": 0.21460892049127342
+   },
+   {
+    "nivel": "Bajo",
+    "contratos": 36514,
+    "pct": 0.8346438694340312,
+    "tasa_observada": 0.1552281316755217,
+    "pct_desviados": 0.6106442577030813
+   }
+  ]
+ },
+ "casos_2024": [
+  {
+   "caso": "acierto",
+   "regla": "El de mayor riesgo que sí se desvió",
+   "id_contrato": "CO1.PCCNTR.6006419",
+   "entidad": "ESTABLECIMIENTO PENITENCIARIO DE MEDIANA SEGURIDAD Y CARCELARIO DE TAMESIS",
+   "tipo": "Compraventa",
+   "modalidad": "Mínima cuantía",
+   "departamento": "No Definido",
+   "fecha_de_firma": "2024-02-26",
+   "valor_inicial": 1547400.0000000007,
+   "duracion_pactada_dias": 30.0,
+   "riesgo": 1.0,
+   "percentil": 1.0,
+   "y": 1,
+   "y_adicion": 1,
+   "y_prorroga": 0,
+   "pct_valor": 0.4957347809228376,
+   "pesos_adicionados": 767099.9999999993,
+   "dias_prorroga": 0.0,
+   "ent_contratos_previos": 139.0,
+   "suben": [
+    "La entidad registró adición o prórroga en 98 de sus 139 contratos previos (71 %; promedio general 20 %).",
+    "Se adjudicó con 33 % de descuento frente al precio base.",
+    "Sector: Ley de Justicia."
+   ],
+   "bajan": [
+    "Precio base de $ 2.317.717 (2 millones de pesos).",
+    "Rama: Judicial.",
+    "Tipo de entidad: Centralizada."
+   ],
+   "shap": [
+    {
+     "variable": "Tasa histórica de desviación de la entidad",
+     "aporte": 1.6939806254780754
+    },
+    {
+     "variable": "Descuento frente al precio base",
+     "aporte": 0.7627624416967849
+    },
+    {
+     "variable": "Sector",
+     "aporte": 0.3555396713570268
+    },
+    {
+     "variable": "Tasa histórica de desviación del proveedor",
+     "aporte": 0.30890895120205486
+    },
+    {
+     "variable": "Segmento UNSPSC (qué se compra)",
+     "aporte": 0.22142766754047813
+    },
+    {
+     "variable": "Departamento",
+     "aporte": 0.2122915643647857
+    },
+    {
+     "variable": "Días de publicación a adjudicación",
+     "aporte": 0.12162166592420391
+    },
+    {
+     "variable": "Precio base",
+     "aporte": -0.09566088587373384
+    }
+   ]
+  },
+  {
+   "caso": "falsa_alarma",
+   "regla": "El de mayor riesgo que NO se desvió",
+   "id_contrato": "CO1.PCCNTR.6148054",
+   "entidad": "ESTABLECIMIENTO PENITENCIARIO DE MEDIANA SEGURIDAD Y CARCELARIO OCAÑA",
+   "tipo": "Compraventa",
+   "modalidad": "Mínima cuantía",
+   "departamento": "Norte de Santander",
+   "fecha_de_firma": "2024-03-27",
+   "valor_inicial": 47961800.00000007,
+   "duracion_pactada_dias": 30.0,
+   "riesgo": 1.0,
+   "percentil": 0.9997942763097741,
+   "y": 0,
+   "y_adicion": 0,
+   "y_prorroga": 0,
+   "pct_valor": null,
+   "pesos_adicionados": 0.0,
+   "dias_prorroga": 0.0,
+   "ent_contratos_previos": 255.0,
+   "suben": [
+    "La entidad registró adición o prórroga en 154 de sus 255 contratos previos (60 %; promedio general 20 %).",
+    "Se adjudicó con 13 % de descuento frente al precio base.",
+    "El proveedor registró adición o prórroga en 29 de sus 57 contratos previos (51 %; promedio general 20 %)."
+   ],
+   "bajan": [
+    "El proveedor tiene 57 contratos previos de estos tipos.",
+    "Orden: Nacional.",
+    "Tipo de entidad: Centralizada."
+   ],
+   "shap": [
+    {
+     "variable": "Tasa histórica de desviación de la entidad",
+     "aporte": 1.7790453654699625
+    },
+    {
+     "variable": "Descuento frente al precio base",
+     "aporte": 0.4303764124728355
+    },
+    {
+     "variable": "Tasa histórica de desviación del proveedor",
+     "aporte": 0.3599436018127586
+    },
+    {
+     "variable": "Departamento",
+     "aporte": 0.2703414203244399
+    },
+    {
+     "variable": "Sector",
+     "aporte": 0.24045161479960997
+    },
+    {
+     "variable": "Segmento UNSPSC (qué se compra)",
+     "aporte": 0.17253578570719627
+    },
+    {
+     "variable": "Recursos del PGN",
+     "aporte": 0.11320603251226632
+    },
+    {
+     "variable": "Mes de firma",
+     "aporte": 0.06692944365988363
+    }
+   ]
+  },
+  {
+   "caso": "no_detectado",
+   "regla": "El desviado con más pesos adicionados que quedó en la mitad de menor riesgo",
+   "id_contrato": "CO1.PCCNTR.6908452",
+   "entidad": "CORPORACIÓN AUTÓNOMA REGIONAL DEL CANAL DEL DIQUE",
+   "tipo": "Obra",
+   "modalidad": "Licitación pública Obra Publica",
+   "departamento": "Bolívar",
+   "fecha_de_firma": "2024-10-22",
+   "valor_inicial": 2380981007.9999976,
+   "duracion_pactada_dias": 300.0,
+   "riesgo": 0.14809688581314875,
+   "percentil": 0.47750754320197497,
+   "y": 1,
+   "y_adicion": 1,
+   "y_prorroga": 0,
+   "pct_valor": 0.5315264046910886,
+   "pesos_adicionados": 1265554274.8200026,
+   "dias_prorroga": 0.0,
+   "ent_contratos_previos": 110.0,
+   "suben": [
+    "Precio base de $ 2.389.624.219 (2.390 millones de pesos).",
+    "Tipo de contrato: Obra.",
+    "Plazo pactado de 300 días (~10 meses)."
+   ],
+   "bajan": [
+    "La entidad registró adición o prórroga en 3 de sus 110 contratos previos (3 %; promedio general 20 %).",
+    "Orden: Corporación Autónoma.",
+    "Sector: Ambiente y Desarrollo Sostenible."
+   ],
+   "shap": [
+    {
+     "variable": "Tasa histórica de desviación de la entidad",
+     "aporte": -0.6366984271561442
+    },
+    {
+     "variable": "Precio base",
+     "aporte": 0.553564690085216
+    },
+    {
+     "variable": "Orden (nacional/territorial)",
+     "aporte": -0.35838642166269963
+    },
+    {
+     "variable": "Sector",
+     "aporte": -0.30905575662999674
+    },
+    {
+     "variable": "Departamento",
+     "aporte": -0.30319369293364795
+    },
+    {
+     "variable": "Tipo de contrato",
+     "aporte": 0.2946045482455432
+    },
+    {
+     "variable": "Duración pactada (días)",
+     "aporte": 0.2366650088015819
+    },
+    {
+     "variable": "Justificación de la modalidad",
+     "aporte": 0.15549125622176446
+    }
+   ]
+  },
+  {
+   "caso": "entidad_nueva",
+   "regla": "El de mayor riesgo de una entidad sin contratos previos",
+   "id_contrato": "CO1.PCCNTR.6129213",
+   "entidad": "INSTITUCION EDUCATIVA LITORAL PACIFICO",
+   "tipo": "Obra",
+   "modalidad": "Mínima cuantía",
+   "departamento": "No Definido",
+   "fecha_de_firma": "2024-04-01",
+   "valor_inicial": 53582999.99999993,
+   "duracion_pactada_dias": 90.0,
+   "riesgo": 0.7183098591549294,
+   "percentil": 0.9912453140715004,
+   "y": 0,
+   "y_adicion": 0,
+   "y_prorroga": 0,
+   "pct_valor": null,
+   "pesos_adicionados": 0.0,
+   "dias_prorroga": 0.0,
+   "ent_contratos_previos": 0.0,
+   "suben": [
+    "Tipo de contrato: Obra.",
+    "Lo que se compra: servicios de construcción y mantenimiento.",
+    "El proveedor registró adición o prórroga en 5 de sus 8 contratos previos (62 %; promedio general 20 %)."
+   ],
+   "bajan": [
+    "Justificación de la modalidad: Presupuesto inferior al 10% de la menor cuantía.",
+    "Pasaron 17 días entre la publicación y la adjudicación.",
+    "Se firmó fuera de Ley de Garantías."
+   ],
+   "shap": [
+    {
+     "variable": "Tipo de contrato",
+     "aporte": 0.40107128317292884
+    },
+    {
+     "variable": "Segmento UNSPSC (qué se compra)",
+     "aporte": 0.333771502167569
+    },
+    {
+     "variable": "Tasa histórica de desviación del proveedor",
+     "aporte": 0.2998313148674458
+    },
+    {
+     "variable": "Sector",
+     "aporte": 0.29431616101019853
+    },
+    {
+     "variable": "Tasa histórica de desviación de la entidad",
+     "aporte": 0.2812934059117671
+    },
+    {
+     "variable": "Descuento frente al precio base",
+     "aporte": 0.23190542990465765
+    },
+    {
+     "variable": "Departamento",
+     "aporte": 0.20851284104755508
+    },
+    {
+     "variable": "Precio base",
+     "aporte": 0.1423336736543482
+    }
+   ]
+  }
+ ]
+}

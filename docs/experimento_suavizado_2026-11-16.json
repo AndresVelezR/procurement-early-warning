@@ -1,0 +1,45 @@
+{
+ "fecha_corte": "2026-11-16",
+ "conjunto_medida": "validación 2023 (2024 no se usa)",
+ "configuracion_lightgbm": "la ganadora de la búsqueda (metricas.json), con freno temprano por m",
+ "m_en_uso": 20,
+ "filas": [
+  {
+   "m": 0,
+   "pr_auc_2023": 0.45813162644271543,
+   "precision_top10_2023": 0.5565315315315316,
+   "arboles": 111,
+   "segundos": 8.722118846002559
+  },
+  {
+   "m": 5,
+   "pr_auc_2023": 0.45857991652285435,
+   "precision_top10_2023": 0.5583333333333333,
+   "arboles": 109,
+   "segundos": 8.857245879000402
+  },
+  {
+   "m": 20,
+   "pr_auc_2023": 0.462544155776599,
+   "precision_top10_2023": 0.5578828828828829,
+   "arboles": 133,
+   "segundos": 9.383523157004674
+  },
+  {
+   "m": 50,
+   "pr_auc_2023": 0.45569741015824844,
+   "precision_top10_2023": 0.561036036036036,
+   "arboles": 111,
+   "segundos": 8.474676755999099
+  },
+  {
+   "m": 100,
+   "pr_auc_2023": 0.45549477341236305,
+   "precision_top10_2023": 0.55,
+   "arboles": 169,
+   "segundos": 11.544568297998921
+  }
+ ],
+ "mejor_m": 20,
+ "diferencia_mejor_vs_en_uso": 0.0
+}

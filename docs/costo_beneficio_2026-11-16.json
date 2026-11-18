@@ -2,141 +2,141 @@
  "fecha_corte": "2026-11-16",
  "particion": "entrena 2021-2022 · elige y calibra 2023 · prueba 2024 · monitoreo 2025-2026",
  "configuracion": {
-  "logistica_C": 0.05,
+  "logistica_C": 0.01,
   "lightgbm": {
-   "n_estimators": 292,
-   "learning_rate": 0.03,
-   "num_leaves": 63,
-   "min_child_samples": 200,
-   "subsample": 0.8,
+   "n_estimators": 133,
    "subsample_freq": 1,
-   "colsample_bytree": 0.8,
-   "reg_lambda": 1.0,
    "metric": "average_precision",
    "random_state": 42,
-   "verbose": -1
+   "verbose": -1,
+   "num_leaves": 103,
+   "min_child_samples": 61,
+   "learning_rate": 0.0534,
+   "subsample": 0.88,
+   "colsample_bytree": 0.68,
+   "reg_lambda": 15.0623
   }
  },
  "costo": {
   "servidor": "t3.large (2 vCPU, 8 GB)",
   "usd_hora": 0.0832,
   "logistica": {
-   "segundos_elegir": 9.860854556000021,
-   "segundos_entrenar": 2.903461376999985,
-   "segundos_puntuar_2024": 0.28456461899997976,
-   "ms_puntuar_un_contrato": 8.718148000014025,
-   "segundos_explicar_2024": 0.3296138810000002,
+   "segundos_elegir": 22.188223392000012,
+   "segundos_entrenar": 2.321672837999813,
+   "segundos_puntuar_2024": 0.24032923999993727,
+   "ms_puntuar_un_contrato": 6.489295999926981,
+   "segundos_explicar_2024": 0.262847555999997,
    "bytes_modelo": 17831,
    "parametros": 200,
-   "hiperparametros_probados": 3,
+   "hiperparametros_probados": 8,
    "como_explica": "coeficiente × valor (exacto, lineal)",
-   "usd_elegir_y_entrenar": 0.000294997523784889
+   "usd_elegir_y_entrenar": 0.0005664509350933293
   },
   "lightgbm": {
-   "segundos_elegir": 44.89661147300001,
-   "segundos_entrenar": 5.580720565999968,
-   "segundos_puntuar_2024": 2.098021799000037,
-   "ms_puntuar_un_contrato": 6.9820569999876625,
-   "segundos_explicar_2024": 354.61485910500005,
-   "bytes_modelo": 2031468,
-   "parametros": 18396,
-   "arboles": 292,
-   "hiperparametros_probados": 4,
+   "segundos_elegir": 613.1886781029999,
+   "segundos_entrenar": 2.8251823320001677,
+   "segundos_puntuar_2024": 0.8668940340003246,
+   "ms_puntuar_un_contrato": 5.534424499956003,
+   "segundos_explicar_2024": 240.63964786099996,
+   "bytes_modelo": 1495756,
+   "parametros": 13699,
+   "arboles": 133,
+   "hiperparametros_probados": 41,
    "como_explica": "SHAP exacto de árboles (pred_contrib)",
-   "usd_elegir_y_entrenar": 0.0011665872293457771
+   "usd_elegir_y_entrenar": 0.014236764774497779
   }
  },
  "prueba_2024": {
   "n": 43748,
   "tasa_base": 0.2121696991862485,
   "logistica": {
-   "pr_auc": 0.43526627389691225,
-   "roc_auc": 0.7261647598569578,
-   "brier_calibrado": 0.14748293861916412,
+   "pr_auc": 0.4377011171718035,
+   "roc_auc": 0.7278579430111545,
+   "brier_calibrado": 0.1471467767010173,
    "top5": {
     "revisados": 2187,
-    "encontrados": 1346,
-    "precision": 0.6154549611339735
+    "encontrados": 1373,
+    "precision": 0.6278006401463192
    },
    "top10": {
     "revisados": 4375,
-    "encontrados": 2341,
-    "precision": 0.5350857142857143
+    "encontrados": 2370,
+    "precision": 0.5417142857142857
    }
   },
   "lightgbm": {
-   "pr_auc": 0.46874803961570355,
-   "roc_auc": 0.754498997059867,
-   "brier_calibrado": 0.1423626241283808,
+   "pr_auc": 0.46712229902992775,
+   "roc_auc": 0.7516367913327747,
+   "brier_calibrado": 0.14301980467222608,
    "top5": {
     "revisados": 2187,
-    "encontrados": 1400,
-    "precision": 0.6401463191586648
+    "encontrados": 1409,
+    "precision": 0.6442615454961134
    },
    "top10": {
     "revisados": 4375,
-    "encontrados": 2529,
-    "precision": 0.5780571428571428
+    "encontrados": 2499,
+    "precision": 0.5712
    }
   },
-  "extra_encontrados_top10": 188,
-  "extra_encontrados_top5": 54,
-  "logistica_revisa_para_igualar_top10": 4832,
-  "revisiones_extra_logistica": 457
+  "extra_encontrados_top10": 129,
+  "extra_encontrados_top5": 36,
+  "logistica_revisa_para_igualar_top10": 4722,
+  "revisiones_extra_logistica": 347
  },
  "monitoreo_2025_2026": {
   "n": 62330,
   "tasa_base": 0.30308037862987325,
   "logistica": {
-   "pr_auc": 0.5132364308780286,
-   "roc_auc": 0.7105983908487628,
-   "brier_calibrado": 0.19590489588033733,
+   "pr_auc": 0.5166387278827403,
+   "roc_auc": 0.7138943617640379,
+   "brier_calibrado": 0.19532219048742616,
    "top5": {
     "revisados": 3116,
-    "encontrados": 2070,
-    "precision": 0.6643132220795892
+    "encontrados": 2091,
+    "precision": 0.6710526315789473
    },
    "top10": {
     "revisados": 6233,
-    "encontrados": 3832,
-    "precision": 0.6147922348788706
+    "encontrados": 3852,
+    "precision": 0.6180009626183218
    }
   },
   "lightgbm": {
-   "pr_auc": 0.5272782960631948,
-   "roc_auc": 0.719201949947855,
-   "brier_calibrado": 0.19735354076472986,
+   "pr_auc": 0.5270725922498232,
+   "roc_auc": 0.7197095905504847,
+   "brier_calibrado": 0.1975670047552187,
    "top5": {
     "revisados": 3116,
-    "encontrados": 2149,
-    "precision": 0.6896662387676509
+    "encontrados": 2161,
+    "precision": 0.6935173299101413
    },
    "top10": {
     "revisados": 6233,
-    "encontrados": 3964,
-    "precision": 0.6359698379592491
+    "encontrados": 3959,
+    "precision": 0.6351676560243863
    }
   },
-  "extra_encontrados_top10": 132,
-  "extra_encontrados_top5": 79,
-  "logistica_revisa_para_igualar_top10": 6486,
-  "revisiones_extra_logistica": 253
+  "extra_encontrados_top10": 107,
+  "extra_encontrados_top5": 70,
+  "logistica_revisa_para_igualar_top10": 6436,
+  "revisiones_extra_logistica": 203
  },
  "bootstrap_2024": {
   "remuestreos": 1000,
   "dif_precision_top10": {
-   "media": 0.0425696,
+   "media": 0.029751314285714283,
    "ic95": [
-    0.029485714285714226,
-    0.055542857142857116
+    0.017142857142857126,
+    0.043200000000000016
    ],
    "veces_lightgbm_gana": 1.0
   },
   "dif_pr_auc": {
-   "media": 0.03316100738637593,
+   "media": 0.029132417846364514,
    "ic95": [
-    0.026644676636961552,
-    0.03969820599412506
+    0.02278019018598024,
+    0.0361894815763819
    ],
    "veces_lightgbm_gana": 1.0
   }
