@@ -154,6 +154,7 @@ def tope_legal():
 def entidades():
     e = get(f"{API}/entidades?anio=2025&min_contratos=10&limite=20")
     assert e and all(e[i]["alertas_abiertas"] >= e[i + 1]["alertas_abiertas"] for i in range(len(e) - 1))
+    assert all(0 <= x["contratos_top10"] <= x["contratos"] for x in e), "columna «en el 10 % más riesgoso»"
     r = get(f"{API}/ranking?nit={e[0]['nit_entidad']}&anio=2025&limite=5")
     assert r and all(x["nit_entidad"] == e[0]["nit_entidad"] for x in r)
     return f"{len(e)} entidades de 2025 ordenadas por alertas abiertas; detalle por NIT con {len(r)} contratos"
@@ -175,6 +176,35 @@ def costo_beneficio():
     return (f"auditando el 10 % de 2024: LightGBM {p['lightgbm']['top10']['encontrados']:,} vs logística "
             f"{p['logistica']['top10']['encontrados']:,} desviados (+{p['extra_encontrados_top10']:,}); "
             f"IC95 de la ventaja [{100 * b['ic95'][0]:.1f}; {100 * b['ic95'][1]:.1f}] pts").replace(",", ".")
+
+
+def busqueda():
+    m = get(f"{API}/metricas")
+    b = m["busqueda"]
+    mejor = max(x["pr_auc_2023"] for x in b["lightgbm"])
+    assert len(b["lightgbm"]) >= 20 and b["logistica"] and b["random_forest"], "búsqueda sistemática de 3 familias"
+    assert any(x["modelo"] == "Random Forest" for x in m["prueba_2024"]), "Random Forest en la comparación de 2024"
+    assert any(x.get("anterior") for x in b["lightgbm"]), "la configuración anterior compite en la búsqueda"
+    return (f"{len(b['lightgbm'])} configuraciones de LightGBM, {len(b['random_forest'])} de Random Forest y "
+            f"{len(b['logistica'])} de logística; mejor PR-AUC 2023 = {mejor:.3f}")
+
+
+def impacto():
+    i = get(f"{API}/impacto")
+    c10 = next(c for c in i["prueba_2024"]["capacidades"] if abs(c["capacidad"] - 0.10) < 1e-9)
+    assert c10["modelo"]["desviados"] > c10["azar"]["desviados"] and len(i["casos_2024"]) == 4
+    assert {c["caso"] for c in i["casos_2024"]} == {"acierto", "falsa_alarma", "no_detectado", "entidad_nueva"}
+    return (f"revisando el 10 % de 2024 cubre {c10['cobertura_modelo']['desviados']:.0%} de los desviados y "
+            f"{c10['cobertura_modelo']['pesos']:.0%} de los pesos adicionados (al azar 10 %); 4 casos aplicados")
+
+
+def evidencia():
+    e, lg = get(f"{API}/eda"), get(f"{API}/lago")
+    assert e["conjunto"].startswith("entrenamiento"), "el EDA solo usa 2021-2022"
+    assert len(lg["catalogo"]) == 5 and lg["corridas"], "5 tablas en el catálogo y corridas de la orquestación"
+    sv = get(f"{API}/suavizado")
+    assert {x["m"] for x in sv["filas"]} >= {0, 20}, "experimento de suavizado con el modelo completo en 2023"
+    return f"EDA sobre {e['n']:,} contratos de entrenamiento; {len(lg['catalogo'])} tablas en Glue; {len(lg['corridas'])} corridas orquestadas".replace(",", ".")
 
 
 def publico():
@@ -215,6 +245,9 @@ prueba("Tope legal de adición en salarios mínimos (Ley 80, art. 40)", tope_leg
 prueba("Entidades con filtros y detalle por NIT", entidades)
 prueba("Diagnóstico: curvas de aprendizaje y validación, errores por segmento", diagnostico)
 prueba("Costo-beneficio LightGBM vs regresión logística", costo_beneficio)
+prueba("Búsqueda sistemática de hiperparámetros (3 familias)", busqueda)
+prueba("Impacto en pesos y días frente al azar + casos aplicados", impacto)
+prueba("Evidencia del EDA y del data lake (Glue, Athena, orquestación)", evidencia)
 if PUBLICO:
     prueba("Acceso público por HTTPS exige contraseña", publico)
 prueba("La base de datos NO es accesible desde internet", base_cerrada)
