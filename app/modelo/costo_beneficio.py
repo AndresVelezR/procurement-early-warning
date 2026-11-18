@@ -83,7 +83,14 @@ def logistica(C):
 
 # ------------------------------------------------------------------ COSTO 1: elegir y entrenar
 Xe_o, Xv_o, Xp_o, Xm_o = (a_obj(x) for x in (Xe, Xv, Xp, Xm))
-_, t_sel_lr = cronometro(lambda: [logistica(C).fit(Xe_o, ye) for C in (0.05, 0.3, 1.0)])
+# Costo de ELEGIR: el tiempo real de la búsqueda de entrenar.py (misma máquina). Si no está (modelo antiguo), se
+# repite la cuadrícula corta de antes.
+seg_busq, busq = previas.get("segundos_busqueda") or {}, previas.get("busqueda") or {}
+if "logistica" in seg_busq:
+    t_sel_lr, probados_lr = seg_busq["logistica"], len(busq["logistica"])
+else:
+    _, t_sel_lr = cronometro(lambda: [logistica(C).fit(Xe_o, ye) for C in (0.05, 0.3, 1.0)])
+    probados_lr = 3
 lr, t_fit_lr = cronometro(lambda: logistica(previas["logistica_C"]).fit(Xe_o, ye))
 
 
@@ -96,7 +103,11 @@ def seleccion_gbm():
                 Xe, ye, eval_set=[(Xv, yv)], callbacks=[lgb.early_stopping(150, verbose=False)])
 
 
-_, t_sel_gbm = cronometro(seleccion_gbm)
+if "lightgbm" in seg_busq:
+    t_sel_gbm, probados_gbm = seg_busq["lightgbm"], len(busq["lightgbm"])
+else:
+    _, t_sel_gbm = cronometro(seleccion_gbm)
+    probados_gbm = 4
 gbm, t_fit_gbm = cronometro(lambda: lgb.LGBMClassifier(**previas["lightgbm_params"]).fit(Xe, ye))
 log(f"entrenar: logística {t_fit_lr:.1f} s (elegir {t_sel_lr:.1f} s) · LightGBM {t_fit_gbm:.1f} s (elegir {t_sel_gbm:.1f} s)")
 
@@ -186,12 +197,12 @@ costo = {
     "servidor": "t3.large (2 vCPU, 8 GB)", "usd_hora": USD_HORA,
     "logistica": {"segundos_elegir": t_sel_lr, "segundos_entrenar": t_fit_lr, "segundos_puntuar_2024": t_pun_lr,
                   "ms_puntuar_un_contrato": 1000 * float(np.median(uno_lr)), "segundos_explicar_2024": t_exp_lr,
-                  "bytes_modelo": tamano(lr), "parametros": n_coef, "hiperparametros_probados": 3,
+                  "bytes_modelo": tamano(lr), "parametros": n_coef, "hiperparametros_probados": probados_lr,
                   "como_explica": "coeficiente × valor (exacto, lineal)"},
     "lightgbm": {"segundos_elegir": t_sel_gbm, "segundos_entrenar": t_fit_gbm, "segundos_puntuar_2024": t_pun_gbm,
                  "ms_puntuar_un_contrato": 1000 * float(np.median(uno_gbm)), "segundos_explicar_2024": t_exp_gbm,
                  "bytes_modelo": tamano(gbm), "parametros": n_hojas, "arboles": int(gbm.n_estimators),
-                 "hiperparametros_probados": 4, "como_explica": "SHAP exacto de árboles (pred_contrib)"},
+                 "hiperparametros_probados": probados_gbm, "como_explica": "SHAP exacto de árboles (pred_contrib)"},
 }
 for m_ in ("logistica", "lightgbm"):
     c = costo[m_]

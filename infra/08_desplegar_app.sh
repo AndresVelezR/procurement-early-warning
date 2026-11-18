@@ -42,7 +42,7 @@ else
       \"aws s3 cp s3://${BUCKET}/artifacts/app/actualizar.sh /opt/senal/actualizar.sh\",
       \"chmod +x /opt/senal/actualizar.sh\",
       \"AWS_DEFAULT_REGION=us-east-2 ENTRENAR=${ENTRENAR} /opt/senal/actualizar.sh ${BUCKET} ${FECHA}\"],
-      \"executionTimeout\": [\"3600\"]}" \
+      \"executionTimeout\": [\"7200\"]}" \
     --query Command.CommandId --output text)"
   echo "Actualización enviada (comando $CMD). Progreso en s3://${BUCKET}/logs/app/despliegue.log"
 fi

@@ -5,8 +5,15 @@ Lee refined (S3), entrena y compara:
   1. Azar                 -> la referencia mínima (precisión = tasa base).
   2. Regla: tipo          -> ordenar por la tasa histórica del tipo de contrato.
   3. Regla: entidad       -> ordenar por la tasa histórica de la entidad (línea base de la propuesta).
-  4. Regresión logística  -> modelo lineal e interpretable.
-  5. LightGBM             -> árboles potenciados por gradiente (el estado del arte en datos tabulares).
+  4. Regresión logística  -> modelo lineal e interpretable (familia lineal).
+  5. Random Forest        -> ensamble por bagging de árboles independientes (familia de árboles promediados).
+  6. LightGBM             -> ensamble por boosting: árboles que corrigen los errores de los anteriores.
+Búsqueda de hiperparámetros SISTEMÁTICA y con el espacio justificado (todo se elige con 2023; 2024 no se mira):
+  logística  C en 8 valores de 0,001 a 3 (cuatro órdenes de magnitud de regularización);
+  RF         hoja mínima {25, 100} x variables por corte {raíz, 1/3}: las dos perillas que controlan la varianza;
+  LightGBM   búsqueda aleatoria de 40 configuraciones (Bergstra y Bengio, 2012: con el mismo presupuesto cubre mejor
+             las perillas que importan que una cuadrícula) + la configuración anterior (63 hojas, 200 por hoja), así
+             la búsqueda solo puede igualarla o mejorarla en 2023. Número de árboles por freno temprano en 2023.
 Partición temporal: entrena 2021-2022, elige hiperparámetros con 2023, evalúa UNA vez en 2024 (MODELO DE EVALUACIÓN:
 la evidencia de que el método funciona).
 
@@ -19,6 +26,7 @@ Salidas: /modelos/ (volumen compartido con la API) y s3://<bucket>/artifacts/mod
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import boto3
@@ -31,10 +39,11 @@ import shap  # solo para la figura resumen; los valores los calcula LightGBM
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.isotonic import IsotonicRegression
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, precision_recall_curve, roc_auc_score
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -116,29 +125,72 @@ def a_obj(X):
         X[c] = X[c].astype("object")
     return X
 
+busqueda = {"logistica": [], "random_forest": [], "lightgbm": []}
+segundos_busqueda = {}                                # costo real de elegir (lo usa costo_beneficio.py)
+t0 = time.perf_counter()
 mejor_lr, mejor_ap = None, -1
-for C in (0.05, 0.3, 1.0):
+for C in (0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0):
     lr = Pipeline([("pre", pre), ("lr", LogisticRegression(C=C, max_iter=3000))]).fit(a_obj(Xe), ye)
     ap = average_precision_score(yv, lr.predict_proba(a_obj(Xv))[:, 1])
+    busqueda["logistica"].append({"C": C, "pr_auc_2023": float(ap)})
     log(f"logística C={C}: PR-AUC validación={ap:.4f}")
     if ap > mejor_ap:
         mejor_lr, mejor_ap, mejor_C = lr, ap, C
+segundos_busqueda["logistica"] = time.perf_counter() - t0
+
+
+# ------------------------------------------------------------------ Random Forest (bagging)
+# Categorías como códigos enteros (los árboles no necesitan one-hot; una categoría nueva -> -1) y nulos numéricos con
+# la mediana más un indicador de "faltaba" (el nulo es información, ver EDA H1).
+pre_rf = ColumnTransformer([
+    ("cat", OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1, encoded_missing_value=-1), CATEGORICAS),
+    ("num", SimpleImputer(strategy="median", add_indicator=True), NUMERICAS),
+])
+t0 = time.perf_counter()
+mejor_rf, mejor_ap_rf = None, -1
+for hoja in (25, 100):
+    for mf in ("sqrt", 0.33):
+        rf = Pipeline([("pre", pre_rf), ("rf", RandomForestClassifier(
+            n_estimators=300, min_samples_leaf=hoja, max_features=mf, n_jobs=-1, random_state=SEMILLA))]).fit(a_obj(Xe), ye)
+        ap = average_precision_score(yv, rf.predict_proba(a_obj(Xv))[:, 1])
+        busqueda["random_forest"].append({"min_samples_leaf": hoja, "max_features": str(mf), "pr_auc_2023": float(ap)})
+        log(f"Random Forest hoja={hoja} variables={mf}: PR-AUC validación={ap:.4f}")
+        if ap > mejor_ap_rf:
+            mejor_rf, mejor_ap_rf, mejor_rf_params = rf, ap, {"min_samples_leaf": hoja, "max_features": str(mf)}
+segundos_busqueda["random_forest"] = time.perf_counter() - t0
 
 
 # ------------------------------------------------------------------ LightGBM
+# Espacio de búsqueda (y por qué cada rango):
+#   num_leaves 15-255 (log)        complejidad de cada árbol; el diagnóstico mostró varianza, así que incluye árboles chicos.
+#   min_child_samples 20-1000 (log) contratos mínimos por hoja: regulariza grupos raros (entidades o UNSPSC poco vistos).
+#   learning_rate 0,01-0,1 (log)   pasos más cortos generalizan mejor pero piden más árboles (los da el freno temprano).
+#   subsample y colsample 0,5-1    muestrear filas y columnas por árbol baja la varianza.
+#   reg_lambda 0,001-30 (log)      penalización L2 de los valores de las hojas.
+N_CONFIG = int(os.environ.get("N_CONFIG_LGBM", "40"))
+r_busq = np.random.default_rng(SEMILLA + 1)          # generador propio: no altera el "Azar" de las reglas
+def log_unif(a, b):
+    return float(np.exp(r_busq.uniform(np.log(a), np.log(b))))
+candidatos = [dict(num_leaves=63, min_child_samples=200, learning_rate=0.03, subsample=0.8, colsample_bytree=0.8,
+                   reg_lambda=1.0)]                  # la configuración anterior entra como un candidato más
+for _ in range(N_CONFIG):
+    candidatos.append(dict(num_leaves=int(round(log_unif(15, 255))), min_child_samples=int(round(log_unif(20, 1000))),
+                           learning_rate=round(log_unif(0.01, 0.1), 4), subsample=round(float(r_busq.uniform(0.5, 1)), 2),
+                           colsample_bytree=round(float(r_busq.uniform(0.5, 1)), 2), reg_lambda=round(log_unif(1e-3, 30), 4)))
+t0 = time.perf_counter()
 mejor_gbm, mejor_ap, mejores_params = None, -1, None
-for hojas in (31, 63):
-    for min_hijos in (50, 200):
-        params = dict(n_estimators=3000, learning_rate=0.03, num_leaves=hojas, min_child_samples=min_hijos,
-                      subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=1.0,
-                      metric="average_precision", random_state=SEMILLA, verbose=-1)
-        m = lgb.LGBMClassifier(**params)
-        # Freno temprano: deja de agregar árboles cuando la PR-AUC de 2023 no mejora en 150 rondas.
-        m.fit(Xe, ye, eval_set=[(Xv, yv)], callbacks=[lgb.early_stopping(150, verbose=False)])
-        ap = average_precision_score(yv, m.predict_proba(Xv)[:, 1])
-        log(f"LightGBM hojas={hojas} min_hijos={min_hijos} árboles={m.best_iteration_}: PR-AUC validación={ap:.4f}")
-        if ap > mejor_ap:
-            mejor_gbm, mejor_ap, mejores_params = m, ap, {**params, "n_estimators": m.best_iteration_}
+for i, cand in enumerate(candidatos):
+    params = dict(n_estimators=5000, subsample_freq=1, metric="average_precision", random_state=SEMILLA, verbose=-1, **cand)
+    m = lgb.LGBMClassifier(**params)
+    # Freno temprano: deja de agregar árboles cuando la PR-AUC de 2023 no mejora en 150 rondas.
+    m.fit(Xe, ye, eval_set=[(Xv, yv)], callbacks=[lgb.early_stopping(150, verbose=False)])
+    ap = average_precision_score(yv, m.predict_proba(Xv)[:, 1])
+    busqueda["lightgbm"].append({**cand, "arboles": int(m.best_iteration_), "pr_auc_2023": float(ap), "anterior": i == 0})
+    log(f"LightGBM {i:>2} {cand} árboles={m.best_iteration_}: PR-AUC validación={ap:.4f}")
+    if ap > mejor_ap:
+        mejor_gbm, mejor_ap, mejores_params = m, ap, {**params, "n_estimators": m.best_iteration_}
+segundos_busqueda["lightgbm"] = time.perf_counter() - t0
+log(f"LightGBM elegido: {mejores_params} PR-AUC 2023={mejor_ap:.4f}")
 
 # Calibración: convierte el puntaje en una probabilidad "honesta" (si dice 30 %, ~30 de 100 se desvían).
 # Se ajusta con 2023, que el modelo no usó para aprender.
@@ -149,7 +201,7 @@ calibrador = IsotonicRegression(out_of_bounds="clip").fit(mejor_gbm.predict_prob
 s_gbm_crudo = mejor_gbm.predict_proba(Xp)[:, 1]
 s_gbm = calibrador.predict(s_gbm_crudo)
 puntajes_prueba = {**reglas(pru), "Regresión logística": mejor_lr.predict_proba(a_obj(Xp))[:, 1],
-                   "LightGBM": s_gbm_crudo}
+                   "Random Forest": mejor_rf.predict_proba(a_obj(Xp))[:, 1], "LightGBM": s_gbm_crudo}
 tabla = [metricas(yp, s, n) for n, s in puntajes_prueba.items()]
 brier = {"sin_calibrar": float(brier_score_loss(yp, s_gbm_crudo)), "calibrado": float(brier_score_loss(yp, s_gbm))}
 por_tipo = []
@@ -168,7 +220,7 @@ monitoreo = None
 if len(mon) > 500 and mon["y"].nunique() == 2:
     Xm, ym = a_matriz(mon, categorias), mon["y"].values
     s_mon = {**reglas(mon), "Regresión logística": mejor_lr.predict_proba(a_obj(Xm))[:, 1],
-             "LightGBM": mejor_gbm.predict_proba(Xm)[:, 1]}
+             "Random Forest": mejor_rf.predict_proba(a_obj(Xm))[:, 1], "LightGBM": mejor_gbm.predict_proba(Xm)[:, 1]}
     monitoreo = {"n": int(len(mon)), "anios": sorted(mon["anio_firma"].unique().tolist()),
                  "tabla": [metricas(ym, s, n) for n, s in s_mon.items()],
                  "brier_calibrado": float(brier_score_loss(ym, calibrador.predict(s_mon["LightGBM"])))}
@@ -205,7 +257,7 @@ for nombre, g in comparable.items():
 # Curva de precisión según cuántos contratos se auditan (la decisión de negocio).
 fracs = np.linspace(0.01, 0.5, 50)
 curva_k = {n: [precision_en_k(yp, puntajes_prueba[n], f)[0] for f in fracs]
-           for n in ("Azar", "Regla: historial de la entidad", "Regresión logística", "LightGBM")}
+           for n in ("Azar", "Regla: historial de la entidad", "Regresión logística", "Random Forest", "LightGBM")}
 
 # ------------------------------------------------------------------ SHAP
 def contribuciones(X, modelo=None):
@@ -340,6 +392,7 @@ contrib.insert(0, "id_contrato", punt["id_contrato"].values)
 resultado = {
     "fecha_corte": FECHA, "filas": {"entrenamiento": len(ent), "validacion": len(val), "prueba": len(pru)},
     "tasa_base_entrenamiento": p0, "logistica_C": mejor_C, "lightgbm_params": mejores_params,
+    "random_forest_params": mejor_rf_params, "busqueda": busqueda, "segundos_busqueda": segundos_busqueda,
     "prueba_2024": tabla, "brier_lightgbm": brier, "por_tipo_lightgbm": por_tipo, "monitoreo": monitoreo,
     "monitoreo_comparable": monitoreo_comparable, "operativo": operativo,
     "curva_k": {"fracciones": fracs.tolist(), **curva_k},

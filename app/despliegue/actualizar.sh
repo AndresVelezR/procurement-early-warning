@@ -30,7 +30,16 @@ if [ "${ENTRENAR:-0}" = "1" ]; then
   # Diagnóstico: curvas de aprendizaje y de validación, errores por segmento (tampoco tumba el despliegue).
   docker compose --profile entrenamiento run --rm entrenamiento python modelo/diagnostico.py \
     || echo "AVISO: no se pudo correr el diagnóstico"
+  # Impacto en pesos, días y horas frente a no tener modelo, umbrales y casos aplicados (tampoco tumba el despliegue).
+  docker compose --profile entrenamiento run --rm entrenamiento python modelo/impacto.py \
+    || echo "AVISO: no se pudo medir el impacto"
+  # Cuánto suavizar el historial (m), decidido con el modelo completo en 2023 (EDA H10).
+  docker compose --profile entrenamiento run --rm entrenamiento python modelo/experimento_suavizado.py \
+    || echo "AVISO: no se pudo correr el experimento de suavizado"
 fi
+# Evidencia generada fuera del servidor (EDA en Spark, catálogo/Athena/orquestación) al volumen del modelo.
+docker compose --profile entrenamiento run --rm entrenamiento python modelo/evidencias.py \
+  || echo "AVISO: no se pudo copiar la evidencia del lago y del EDA"
 docker compose up -d api tablero
 # Acceso público por HTTPS con contraseña (solo si el dueño ya creó la contraseña). El hash no va al registro.
 set +x; bash despliegue/proxy.sh || echo "AVISO: no se pudo activar el acceso público"; set -x
