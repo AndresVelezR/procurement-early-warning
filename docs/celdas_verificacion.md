@@ -1,4 +1,4 @@
-# Celdas para verificar en tu notebook (fases 2 a 4)
+# Celdas para verificar en tu notebook (fases 2 a 5)
 
 Corre estas celdas en `notebooks_exploracion/` (ya tiene `SOCRATA_APP_TOKEN` en su `.env`).
 No bajan datos masivos: hacen conteos en la fuente y consultas a la API desplegada.
@@ -92,4 +92,49 @@ s = requests.get(f"{API}/seguimiento").json()
 print(pd.DataFrame(s["por_franja"]))          # % que ya se desvió por franja de riesgo: debe crecer con el riesgo
 b = requests.get(f"{API}/bandeja", params={"dias": 7, "estado": "alerta", "limite": 5}).json()
 pd.DataFrame(b["contratos"])[["id_contrato", "riesgo", "ya_desviado", "fecha_de_firma", "llegada"]]
+```
+
+## 8. El catálogo de Glue tiene las 5 tablas y sus particiones (AWS, solo metadatos)
+
+Requiere haber hecho `aws login --profile senal`. No lee datos: solo el catálogo.
+
+```python
+import boto3
+s = boto3.Session(profile_name="senal", region_name="us-east-2")
+glue = s.client("glue")
+for t in glue.get_tables(DatabaseName="senal_temprana")["TableList"]:
+    n = len(glue.get_partitions(DatabaseName="senal_temprana", TableName=t["Name"])["Partitions"])
+    print(f'{t["Name"]:28} {len(t["StorageDescriptor"]["Columns"]):3} columnas  '
+          f'particionada por {[k["Name"] for k in t["PartitionKeys"]]}  {n} particiones')
+# Esperado: trusted_contratos, trusted_adiciones, trusted_procesos, refined_modelo, refined_historial_actores
+```
+
+## 9. Athena: la partición y el formato columnar leen mucho menos (cuesta centavos)
+
+```python
+import time
+ath = s.client("athena")
+def consulta(sql):
+    q = ath.start_query_execution(QueryString=sql, WorkGroup="senal",
+                                  QueryExecutionContext={"Database": "senal_temprana"})["QueryExecutionId"]
+    while (e := ath.get_query_execution(QueryExecutionId=q)["QueryExecution"])["Status"]["State"] in ("QUEUED", "RUNNING"):
+        time.sleep(1)
+    filas = ath.get_query_results(QueryExecutionId=q)["ResultSet"]["Rows"]
+    return e["Statistics"]["DataScannedInBytes"] / 1e6, [[c.get("VarCharValue") for c in f["Data"]] for f in filas]
+base = "SELECT tipo, count(*) AS n FROM trusted_adiciones WHERE fecha_corte = '2026-11-16' AND "
+mb_con, r_con = consulta(base + "anio = '2024' GROUP BY 1 ORDER BY 2 DESC LIMIT 5")                # usa la partición
+mb_sin, r_sin = consulta(base + "year(fecharegistro) = 2024 GROUP BY 1 ORDER BY 2 DESC LIMIT 5")   # la ignora
+print(f"con partición {mb_con:.1f} MB | sin partición {mb_sin:.1f} MB | mismo resultado: {r_con == r_sin}")
+# Esperado: ~0,5 MB contra ~77,8 MB (unas 145 veces menos) y mismo resultado = True
+```
+
+## 10. La orquestación corrió de punta a punta (Step Functions)
+
+```python
+sf = s.client("stepfunctions")
+sm = "arn:aws:states:us-east-2:<AWS_ACCOUNT_ID>:stateMachine:senal-pipeline-lotes"
+for e in sf.list_executions(stateMachineArn=sm, maxResults=10)["executions"]:
+    print(e["name"], e["status"], e["startDate"].strftime("%Y-%m-%d %H:%M"),
+          e.get("stopDate") and round((e["stopDate"] - e["startDate"]).total_seconds() / 60, 1), "min")
+# Esperado: corridas SUCCEEDED; en la consola de Step Functions se ve el diagrama con cada paso en verde.
 ```

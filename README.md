@@ -9,20 +9,23 @@ Proyecto Integrador · Ciencia de Datos · Universidad EAFIT.
 
 ## Arquitectura
 
+Data lake por zonas + arquitectura Lambda. Diagrama, justificación por volumen, velocidad y latencia, alternativas
+descartadas y evidencia de escalabilidad: **[docs/arquitectura.md](docs/arquitectura.md)**.
+
 ```
 datos.gov.co (SODA API)
-   │  EC2 efímero (ingesta/ingesta_socrata.py)
+   │  EC2 efímero (ingesta/ingesta_socrata.py) · conteos por mes → _SUCCESS
    ▼
 S3  raw/       CSV comprimido, copia fiel e inmutable por fecha de corte (23 millones de filas)
-   │  EMR Serverless · PySpark (spark/trusted.py)
-   ▼
-S3  trusted/   Parquet tipado, sin datos personales, proveedores seudonimizados
-   │  EMR Serverless · PySpark (spark/refined.py)
-   ▼
+   │  ┌──────────── Step Functions «senal-pipeline-lotes» (infra/14) ────────────┐
+   │  │ ¿3 _SUCCESS? → EMR Serverless trusted → EMR Serverless refined → Glue   │
+   ▼  └──────────────────────────────────────────────────────────────────────────┘
+S3  trusted/   Parquet tipado por año, sin datos personales, proveedores seudonimizados
 S3  refined/   1 fila por contrato: etiqueta, variables conocidas al firmar, historial point-in-time
+   │                         └─► Glue Data Catalog (senal_temprana) ─► Athena (SQL ad hoc)
    │  EC2 senal-app · Docker Compose
    ▼
-[entrenamiento] ─► PostgreSQL ─► FastAPI ─► Streamlit
+[entrenamiento] ─► PostgreSQL ─► FastAPI ─► Streamlit (HTTPS)
 ```
 
 Todo corre en AWS (cuenta Do the Thing, us-east-2). Los datos reales nunca se descargan al portátil.
@@ -40,17 +43,18 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 
 ```bash
 ./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
-./infra/probar_app.sh     # 19 pruebas de humo (20 si el acceso HTTPS está activo)
+./infra/probar_app.sh     # 22 pruebas de humo (23 si el acceso HTTPS está activo)
 ./infra/apagar_app.sh     # apaga para no gastar créditos
 ```
 
 **Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
 (Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
-**Dos vistas en el tablero:** la del auditor (Contratos nuevos, Consultar un contrato, Priorizar auditorías; cada
-fila abre la misma ficha con valor inicial, valor hoy, prórroga, tope legal en salarios mínimos y por qué del riesgo)
-y una técnica oculta (entrenamiento y prueba, modelo en uso, costo-beneficio, variables y fuentes) que se abre con el
-interruptor «Equipo técnico» o con `?vista=tecnica`. Las definiciones están en la ayuda de cada cifra y en «Cómo se
+**Dos vistas en el tablero:** la del auditor (Inicio con la historia en cuatro pasos, Contratos nuevos, Consultar un
+contrato, Priorizar auditorías con profundización departamento → entidad → contrato; cada fila abre la misma ficha
+con valor inicial, valor hoy, prórroga, tope legal en salarios mínimos y por qué del riesgo) y una técnica oculta
+(entrenamiento y prueba con la búsqueda de hiperparámetros, modelo en uso, impacto para el auditor, casos aplicados,
+costo-beneficio, datos y arquitectura) que se abre con el interruptor «Equipo técnico» o con `?vista=tecnica`. Las definiciones están en la ayuda de cada cifra y en «Cómo se
 calcula».
 
 ## Estructura
@@ -65,7 +69,8 @@ calcula».
 | `app/api/`, `app/tablero/` | FastAPI y Streamlit. |
 | `app/pruebas/` | Datos sintéticos para probar sin datos reales y prueba de paridad en línea vs Spark. |
 | `app/actualizador/` | Actualización diaria desde datos.gov.co. |
-| `docs/` | Fichas de perfilamiento, reportes de cada zona y una hoja de dominio por fase. |
+| `infra/orquestacion/` | Definición de la máquina de estados (Amazon States Language). |
+| `docs/` | Formulación, arquitectura, EDA, fichas de perfilamiento, reportes de cada zona y una hoja de dominio por fase. |
 
 ## Reproducir
 
@@ -79,10 +84,20 @@ FECHA_CORTE=2026-11-16 ./infra/03_lanzar_ingesta.sh
 ./infra/05_correr_spark.sh spark/refined.py senal-temprana-<AWS_ACCOUNT_ID> 2026-11-16
 ./infra/07_app_permisos.sh                    # rol y firewall del servidor de la app
 ./infra/10_app_en_linea.sh                    # permisos para la operación en vivo
-./infra/08_desplegar_app.sh                   # crea el servidor, entrena y levanta API y tablero
+./infra/08_desplegar_app.sh [--entrenar]      # crea/actualiza el servidor; --entrenar: búsqueda de 3 familias,
+                                              # costo-beneficio, diagnóstico, impacto, casos y experimento de suavizado
 ./infra/11_acceso_publico.sh                  # IP fija, puertos 80/443 y permiso para leer el hash de la clave
 ./infra/12_clave_tablero.sh                   # la escribe el dueño: guarda solo el hash y activa HTTPS
+./infra/13_catalogo_glue.sh                   # catálogo de Glue (5 tablas) y grupo de trabajo de Athena
+./infra/13b_consultas_athena.sh               # consultas de ejemplo + bytes leídos (partición y columnar)
+./infra/14_orquestacion.sh                    # máquina de estados: raw verificado → trusted → refined → catálogo → [reentrenar]
+./infra/14_orquestacion.sh --correr 2026-11-16 [--reentrenar] [--ejecutores N]
+./infra/05_correr_spark.sh spark/eda.py senal-temprana-<AWS_ACCOUNT_ID> 2026-11-16   # EDA (solo 2021-2022)
+./infra/15_evidencia_lago.sh                  # junta evidencia del lago y del EDA para docs/ y el tablero
 ```
+
+La ingesta, al terminar con todos los conteos cuadrados, dispara la máquina de estados (configurado en
+`ingesta/user_data.sh`; la máquina de estados se probó completa a mano, pero el disparo desde una ingesta real aún no).
 
 Prueba local con datos sintéticos (sin AWS):
 
