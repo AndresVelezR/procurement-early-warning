@@ -7,6 +7,17 @@ al corte del 16-nov-2026, más los que llegan cada día).
 
 Proyecto Integrador · Ciencia de Datos · Universidad EAFIT.
 
+## Para el equipo: cómo ver el sistema
+
+- **Usarlo:** abre `https://<your-ip>.sslip.io`, usuario `auditor`. La contraseña la da el dueño de la cuenta de
+  AWS por un canal privado; nunca va en este repositorio. El servidor está apagado para ahorrar créditos, así que
+  pídele que lo encienda (`./infra/abrir_app.sh`) antes de entrar.
+- **Leer el código:** este repositorio es solo el código; el sistema corre en AWS, no aquí. Se lee en este orden:
+  `docs/formulacion.md` → `docs/arquitectura.md` → `spark/` (preparación de datos) → `app/modelo/` (entrenamiento) →
+  `app/tablero/app.py` (tablero). Cada fase explica sus decisiones en `docs/faseN_hoja_de_dominio.md`.
+- **No hace falta acceso a AWS** para usar el tablero ni para leer el código. Los scripts de `infra/` solo funcionan
+  con las credenciales del dueño de la cuenta.
+
 ## Arquitectura
 
 Data lake por zonas + arquitectura Lambda. Diagrama, justificación por volumen, velocidad y latencia, alternativas
