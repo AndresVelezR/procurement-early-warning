@@ -32,7 +32,7 @@ NOMBRES_LEGIBLES = {
     "mes_firma": "Mes de firma", "cierre_vigencia": "Firmado en noviembre-diciembre",
     "ley_garantias": "Firmado en Ley de Garantías", "dias_publicacion_a_firma": "Días de publicación a firma",
     "dias_publicacion_a_adjudicacion": "Días de publicación a adjudicación",
-    "log_precio_base": "Precio base (log)", "descuento_adjudicacion": "Descuento frente al precio base",
+    "log_precio_base": "Precio base", "descuento_adjudicacion": "Descuento frente al precio base",
     "duracion_pactada_dias": "Duración pactada (días)", "proveedores_invitados": "Proveedores invitados",
     "proveedores_que_manifestaron": "Proveedores que manifestaron interés",
     "respuestas_al_procedimiento": "Respuestas al procedimiento",
