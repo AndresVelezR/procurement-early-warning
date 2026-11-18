@@ -1,0 +1,190 @@
+{
+  "Comment": "Capa por lotes de Señal Temprana: raw (verificado) -> trusted -> refined -> catálogo -> [reentrenar]. Entrada: {\"fecha_corte\": \"AAAA-MM-DD\", \"reentrenar\": true|false, \"max_ejecutores\": 10}",
+  "StartAt": "Parametros",
+  "States": {
+    "Parametros": {
+      "Type": "Pass",
+      "Parameters": {
+        "fecha_corte.$": "$.fecha_corte",
+        "reentrenar.$": "$.reentrenar",
+        "max_ejecutores.$": "$.max_ejecutores",
+        "bucket": "__BUCKET__",
+        "datasets": ["contratos", "adiciones", "procesos"]
+      },
+      "Next": "VerificarIngesta"
+    },
+    "VerificarIngesta": {
+      "Type": "Map",
+      "Comment": "Puerta de calidad: solo se procesa si los tres datasets de raw tienen _SUCCESS (conteos cuadrados con la fuente).",
+      "ItemsPath": "$.datasets",
+      "ItemSelector": {"ds.$": "$$.Map.Item.Value", "fecha_corte.$": "$.fecha_corte", "bucket.$": "$.bucket"},
+      "ItemProcessor": {
+        "ProcessorConfig": {"Mode": "INLINE"},
+        "StartAt": "ExisteSuccess",
+        "States": {
+          "ExisteSuccess": {
+            "Type": "Task",
+            "Resource": "arn:aws:states:::aws-sdk:s3:headObject",
+            "Parameters": {"Bucket.$": "$.bucket", "Key.$": "States.Format('raw/{}/fecha_corte={}/_SUCCESS', $.ds, $.fecha_corte)"},
+            "End": true
+          }
+        }
+      },
+      "ResultPath": null,
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "IngestaIncompleta"}],
+      "Next": "Trusted"
+    },
+    "IngestaIncompleta": {
+      "Type": "Fail",
+      "Error": "IngestaIncompleta",
+      "Cause": "Falta el _SUCCESS de algún dataset en raw/: la ingesta no terminó o sus conteos no cuadraron con la fuente."
+    },
+    "Trusted": {
+      "Type": "Task",
+      "Comment": "PySpark en EMR Serverless: tipos, sin datos personales, seudónimos, Parquet por año. .sync = espera a que termine.",
+      "Resource": "arn:aws:states:::emr-serverless:startJobRun.sync",
+      "Parameters": {
+        "ApplicationId": "__APP__",
+        "ExecutionRoleArn": "__ROL_EMR__",
+        "Name": "trusted",
+        "JobDriver": {"SparkSubmit": {
+          "EntryPoint": "s3://__BUCKET__/artifacts/spark/trusted.py",
+          "EntryPointArguments.$": "States.Array($.bucket, $.fecha_corte)",
+          "SparkSubmitParameters.$": "States.Format('--conf spark.driver.cores=4 --conf spark.driver.memory=14g --conf spark.executor.cores=4 --conf spark.executor.memory=14g --conf spark.executor.instances={} --conf spark.dynamicAllocation.initialExecutors={} --conf spark.dynamicAllocation.maxExecutors={}', $.max_ejecutores, $.max_ejecutores, $.max_ejecutores)"
+        }},
+        "ConfigurationOverrides": {"MonitoringConfiguration": {"S3MonitoringConfiguration": {"LogUri": "s3://__BUCKET__/logs/emr/"}}}
+      },
+      "ResultSelector": {"id.$": "$.JobRunId"},
+      "ResultPath": "$.trusted",
+      "Retry": [{"ErrorEquals": ["EMRServerless.ThrottlingException", "EMRServerless.InternalServerException"], "IntervalSeconds": 30, "MaxAttempts": 3, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "FalloSpark"}],
+      "Next": "Refined"
+    },
+    "Refined": {
+      "Type": "Task",
+      "Comment": "PySpark: 1 fila por contrato, etiqueta, variables conocidas al firmar, historial point-in-time, conjunto temporal.",
+      "Resource": "arn:aws:states:::emr-serverless:startJobRun.sync",
+      "Parameters": {
+        "ApplicationId": "__APP__",
+        "ExecutionRoleArn": "__ROL_EMR__",
+        "Name": "refined",
+        "JobDriver": {"SparkSubmit": {
+          "EntryPoint": "s3://__BUCKET__/artifacts/spark/refined.py",
+          "EntryPointArguments.$": "States.Array($.bucket, $.fecha_corte)",
+          "SparkSubmitParameters.$": "States.Format('--conf spark.driver.cores=4 --conf spark.driver.memory=14g --conf spark.executor.cores=4 --conf spark.executor.memory=14g --conf spark.executor.instances={} --conf spark.dynamicAllocation.initialExecutors={} --conf spark.dynamicAllocation.maxExecutors={}', $.max_ejecutores, $.max_ejecutores, $.max_ejecutores)"
+        }},
+        "ConfigurationOverrides": {"MonitoringConfiguration": {"S3MonitoringConfiguration": {"LogUri": "s3://__BUCKET__/logs/emr/"}}}
+      },
+      "ResultSelector": {"id.$": "$.JobRunId"},
+      "ResultPath": "$.refined",
+      "Retry": [{"ErrorEquals": ["EMRServerless.ThrottlingException", "EMRServerless.InternalServerException"], "IntervalSeconds": 30, "MaxAttempts": 3, "BackoffRate": 2}],
+      "Catch": [{"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "FalloSpark"}],
+      "Next": "Catalogo"
+    },
+    "FalloSpark": {"Type": "Fail", "Error": "FalloSpark", "Cause": "Falló un trabajo de Spark. Logs en s3://__BUCKET__/logs/emr/."},
+    "Catalogo": {
+      "Type": "Parallel",
+      "Comment": "Registra en Glue Data Catalog las particiones nuevas de trusted y refined (los dos rastreadores a la vez).",
+      "ResultPath": null,
+      "Branches": [
+        {"StartAt": "IniciarTrusted", "States": {
+          "IniciarTrusted": {"Type": "Task", "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler", "Parameters": {"Name": "senal-trusted"},
+            "Catch": [{"ErrorEquals": ["Glue.CrawlerRunningException"], "ResultPath": null, "Next": "EsperarTrusted"}], "ResultPath": null, "Next": "EsperarTrusted"},
+          "EsperarTrusted": {"Type": "Wait", "Seconds": 30, "Next": "EstadoTrusted"},
+          "EstadoTrusted": {"Type": "Task", "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler", "Parameters": {"Name": "senal-trusted"},
+            "ResultSelector": {"estado.$": "$.Crawler.State", "ultimo.$": "$.Crawler.LastCrawl"}, "Next": "ListoTrusted"},
+          "ListoTrusted": {"Type": "Choice", "Choices": [
+            {"And": [{"Variable": "$.estado", "StringEquals": "READY"}, {"Variable": "$.ultimo.Status", "StringEquals": "SUCCEEDED"}], "Next": "FinTrusted"},
+            {"Variable": "$.estado", "StringEquals": "READY", "Next": "FalloTrusted"}], "Default": "EsperarTrusted"},
+          "FinTrusted": {"Type": "Succeed"},
+          "FalloTrusted": {"Type": "Fail", "Error": "FalloCatalogo", "Cause": "El rastreador senal-trusted terminó con error."}}},
+        {"StartAt": "IniciarRefined", "States": {
+          "IniciarRefined": {"Type": "Task", "Resource": "arn:aws:states:::aws-sdk:glue:startCrawler", "Parameters": {"Name": "senal-refined"},
+            "Catch": [{"ErrorEquals": ["Glue.CrawlerRunningException"], "ResultPath": null, "Next": "EsperarRefined"}], "ResultPath": null, "Next": "EsperarRefined"},
+          "EsperarRefined": {"Type": "Wait", "Seconds": 30, "Next": "EstadoRefined"},
+          "EstadoRefined": {"Type": "Task", "Resource": "arn:aws:states:::aws-sdk:glue:getCrawler", "Parameters": {"Name": "senal-refined"},
+            "ResultSelector": {"estado.$": "$.Crawler.State", "ultimo.$": "$.Crawler.LastCrawl"}, "Next": "ListoRefined"},
+          "ListoRefined": {"Type": "Choice", "Choices": [
+            {"And": [{"Variable": "$.estado", "StringEquals": "READY"}, {"Variable": "$.ultimo.Status", "StringEquals": "SUCCEEDED"}], "Next": "FinRefined"},
+            {"Variable": "$.estado", "StringEquals": "READY", "Next": "FalloRefined"}], "Default": "EsperarRefined"},
+          "FinRefined": {"Type": "Succeed"},
+          "FalloRefined": {"Type": "Fail", "Error": "FalloCatalogo", "Cause": "El rastreador senal-refined terminó con error."}}}
+      ],
+      "Next": "Reentrenar?"
+    },
+    "Reentrenar?": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.reentrenar", "BooleanEquals": true, "Next": "BuscarServidor"}],
+      "Default": "Listo"
+    },
+    "BuscarServidor": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ec2:describeInstances",
+      "Parameters": {"Filters": [{"Name": "tag:Name", "Values": ["senal-app"]}, {"Name": "instance-state-name", "Values": ["pending", "running", "stopping", "stopped"]}]},
+      "ResultSelector": {"id.$": "$.Reservations[0].Instances[0].InstanceId"},
+      "ResultPath": "$.servidor",
+      "Next": "EncenderServidor"
+    },
+    "EncenderServidor": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ec2:startInstances",
+      "Parameters": {"InstanceIds.$": "States.Array($.servidor.id)"},
+      "ResultPath": null,
+      "Retry": [{"ErrorEquals": ["Ec2.IncorrectInstanceStateException", "Ec2.Ec2Exception"], "IntervalSeconds": 30, "MaxAttempts": 6, "BackoffRate": 1.5}],
+      "Next": "EsperarServidor"
+    },
+    "EsperarServidor": {"Type": "Wait", "Seconds": 30, "Next": "EstadoServidor"},
+    "EstadoServidor": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ec2:describeInstanceStatus",
+      "Parameters": {"InstanceIds.$": "States.Array($.servidor.id)", "IncludeAllInstances": true},
+      "ResultSelector": {"estado.$": "$.InstanceStatuses[0].InstanceStatus.Status"},
+      "ResultPath": "$.salud",
+      "Next": "ServidorListo?"
+    },
+    "ServidorListo?": {
+      "Type": "Choice",
+      "Choices": [{"Variable": "$.salud.estado", "StringEquals": "ok", "Next": "Reentrenar"}],
+      "Default": "EsperarServidor"
+    },
+    "Reentrenar": {
+      "Type": "Task",
+      "Comment": "Por SSM (sin SSH): el servidor entrena con refined/, mide costo-beneficio y diagnóstico, carga PostgreSQL y reinicia API y tablero.",
+      "Resource": "arn:aws:states:::aws-sdk:ssm:sendCommand",
+      "Parameters": {
+        "DocumentName": "AWS-RunShellScript",
+        "InstanceIds.$": "States.Array($.servidor.id)",
+        "TimeoutSeconds": 600,
+        "Parameters": {
+          "commands.$": "States.Array(States.Format('aws s3 cp s3://{}/artifacts/app/actualizar.sh /opt/senal/actualizar.sh', $.bucket), 'chmod +x /opt/senal/actualizar.sh', States.Format('AWS_DEFAULT_REGION=us-east-2 ENTRENAR=1 /opt/senal/actualizar.sh {} {}', $.bucket, $.fecha_corte))",
+          "executionTimeout": ["7200"]
+        }
+      },
+      "ResultSelector": {"id.$": "$.Command.CommandId"},
+      "ResultPath": "$.comando",
+      "Next": "EsperarEntrenamiento"
+    },
+    "EsperarEntrenamiento": {"Type": "Wait", "Seconds": 60, "Next": "EstadoEntrenamiento"},
+    "EstadoEntrenamiento": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::aws-sdk:ssm:getCommandInvocation",
+      "Parameters": {"CommandId.$": "$.comando.id", "InstanceId.$": "$.servidor.id"},
+      "ResultSelector": {"estado.$": "$.Status"},
+      "ResultPath": "$.entrenamiento",
+      "Retry": [{"ErrorEquals": ["Ssm.InvocationDoesNotExistException"], "IntervalSeconds": 10, "MaxAttempts": 6, "BackoffRate": 1}],
+      "Next": "EntrenamientoListo?"
+    },
+    "EntrenamientoListo?": {
+      "Type": "Choice",
+      "Choices": [
+        {"Variable": "$.entrenamiento.estado", "StringEquals": "Success", "Next": "Listo"},
+        {"Or": [{"Variable": "$.entrenamiento.estado", "StringEquals": "Pending"},
+                {"Variable": "$.entrenamiento.estado", "StringEquals": "InProgress"},
+                {"Variable": "$.entrenamiento.estado", "StringEquals": "Delayed"}], "Next": "EsperarEntrenamiento"}
+      ],
+      "Default": "FalloEntrenamiento"
+    },
+    "FalloEntrenamiento": {"Type": "Fail", "Error": "FalloEntrenamiento", "Cause": "El reentrenamiento en el servidor falló. Log: s3://__BUCKET__/logs/app/despliegue.log"},
+    "Listo": {"Type": "Succeed"}
+  }
+}

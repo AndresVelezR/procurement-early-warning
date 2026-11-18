@@ -31,4 +31,13 @@ aws s3 cp "s3://${BUCKET}/artifacts/ingesta/ingesta_socrata.py" /opt/ingesta_soc
   --bucket "$BUCKET" --fecha-corte "$FECHA" \
   --token-ssm /senal-temprana/socrata_app_token \
   --hilos 18
-echo "CODIGO_SALIDA=$?"
+CODIGO=$?
+echo "CODIGO_SALIDA=$CODIGO"
+
+# Si la descarga terminó con todos los conteos cuadrados (_SUCCESS en los tres datasets), dispara la capa por lotes:
+# trusted → refined → catálogo → reentrenar (infra/14_orquestacion.sh). Si falla el disparo, la ingesta igual quedó bien.
+if [ "$CODIGO" = "0" ]; then
+  aws stepfunctions start-execution \
+    --state-machine-arn "arn:aws:states:us-east-2:${BUCKET##*-}:stateMachine:senal-pipeline-lotes" \
+    --name "corte-${FECHA}" --input "{\"fecha_corte\": \"${FECHA}\", \"reentrenar\": true, \"max_ejecutores\": 10}" || true
+fi
