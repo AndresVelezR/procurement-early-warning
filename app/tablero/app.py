@@ -90,6 +90,7 @@ def consultar_vivo(ref):
 
 
 def grafico(fig, ancho=70):
+    """Dibuja un gráfico. La rueda del ratón baja la página; en los mapas se acerca con los botones + y −."""
     # El fondo se fija aquí: Streamlit pinta el área del gráfico con su color secundario aunque se use theme=None.
     fig.update_layout(plot_bgcolor="#ffffff", paper_bgcolor="#ffffff")
     # Plotly no parte los títulos: si no caben, los corta. Se parten en líneas de `ancho` caracteres (70 a ancho
@@ -99,8 +100,8 @@ def grafico(fig, ancho=70):
         lineas = textwrap.wrap(titulo, ancho)
         arriba = fig.layout.margin.t if fig.layout.margin.t is not None else 60
         fig.update_layout(title_text="<br>".join(lineas), margin_t=arriba + 20 * (len(lineas) - 1))
-    st.plotly_chart(fig, use_container_width=True, theme=None, config={"scrollZoom": False, "displaylogo": False,
-                                                                       "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
+    st.plotly_chart(fig, use_container_width=True, theme=None,
+                    config={"scrollZoom": False, "displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]})
 
 
 def como_se_calcula(texto):
@@ -433,7 +434,6 @@ def mostrar_ficha(idc, clave, vivo=None):
 
 # ---------------------------------------------------------------------- mapa
 REGIONES = ["Andina", "Caribe", "Pacífica", "Orinoquía", "Amazonía", "Insular"]
-ESCALA = [[0, "#fbe7d8"], [0.35, NARANJAS[0]], [0.65, NARANJAS[1]], [0.85, NARANJAS[2]], [1, NARANJAS[3]]]
 
 
 @st.cache_data
@@ -459,6 +459,82 @@ def encuadre(features, ancho_px=680, alto_px=620):
     z_lat = math.log2(alto_px * 2 * math.pi / (256 * max(merc(max(ys)) - merc(min(ys)), 0.005)))
     lat_c = math.degrees(2 * math.atan(math.exp((merc(max(ys)) + merc(min(ys))) / 2)) - math.pi / 2)
     return {"lon": (max(xs) + min(xs)) / 2, "lat": lat_c}, min(z_lon, z_lat) - 0.6
+
+
+# Mapa: colores en 5 clases (no continuos) para que ningún departamento quede casi blanco. Validados con el validador
+# de paletas (paso más claro ≥ 2:1 contra el fondo; clases vecinas distinguibles con y sin daltonismo, ΔE ≥ 15).
+# Borde gris delgado: cada departamento se ve aunque caiga en «cerca del promedio».
+#   conteos -> 5 naranjas (más = más oscuro); tasas -> frente al promedio nacional: azul debajo, gris cerca, naranja encima.
+CLASES_CONTEO = ["#eb9a63", "#dc7340", "#c0531f", "#953812", "#66220a"]
+CLASES_TASA = ["#184f95", "#5598e7", "#cfcdc4", "#e0703c", "#953812"]
+# Fondo: mapa gris claro de Esri (sin clave; uso no comercial con atribución). Debajo de los colores va la base (costa,
+# países vecinos) y encima las ciudades, para que se lean sobre el color. Los mapas de CARTO que trae Plotly ya piden clave.
+ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_{}/MapServer/tile/{{z}}/{{y}}/{{x}}"
+FONDO_MAPA = [dict(below="traces", sourcetype="raster", source=[ESRI.format("Base")],
+                   sourceattribution="Mapa base: Esri, HERE, Garmin, © colaboradores de OpenStreetMap"),
+              dict(sourcetype="raster", source=[ESRI.format("Reference")])]
+
+
+def mapa_departamentos(d, col, es_tasa, peso, titulo_metrica, alto=620, ancho=680):
+    """Mapa de Colombia por departamento (fondo con países vecinos, ciudades y costa; botones + y − para acercar).
+    d: filas de /territorio con columna 'region'. Streamlit 1.40 no entrega el clic sobre mapas (verificado), así que la
+    profundización se hace desde la tabla de abajo."""
+    gj = geojson_departamentos()
+    d = d[d["region"].notna()].copy()
+    v = pd.to_numeric(d[col], errors="coerce").fillna(0)
+    if es_tasa:
+        ref = ponderado(d.assign(_v=v), "_v", peso)
+        ref = float(v.mean()) if ref is None else ref
+        dif = 100 * (v - ref)
+        cortes = [-np.inf, -5, -2, 2, 5, np.inf]
+        clase = pd.cut(dif, cortes, labels=False, right=False).astype(int)
+        etiquetas = ["5 o más puntos debajo", "2 a 5 puntos debajo", f"Cerca del promedio ({pct(ref)})",
+                     "2 a 5 puntos encima", "5 o más puntos encima"]
+        colores, leyenda = CLASES_TASA, "Frente al promedio<br>nacional"
+    else:
+        # Cortes por quintiles: con conteos muy desiguales (Bogotá, Antioquia) una escala continua deja el resto pálido.
+        bordes = np.unique(np.quantile(v, [0, 0.2, 0.4, 0.6, 0.8, 1]).round())
+        if len(bordes) < 2:
+            bordes = np.array([v.min(), v.max() + 1])
+        clase = np.clip(np.searchsorted(bordes[1:-1], v.values, side="left"), 0, len(bordes) - 2)
+        desde = [bordes[i] + (i > 0) for i in range(len(bordes) - 1)]
+        etiquetas = [num(a) if a >= b else f"{num(a)} a {num(b)}" for a, b in zip(desde, bordes[1:])]
+        colores = CLASES_CONTEO[-len(etiquetas):] if len(etiquetas) < 5 else CLASES_CONTEO
+        leyenda = titulo_metrica
+    n = len(etiquetas)
+    escala = [x for i, c in enumerate(colores[:n]) for x in ([i / n, c], [(i + 1) / n, c])]
+    fig = go.Figure(go.Choroplethmapbox(
+        geojson=gj, locations=d["departamento"], z=np.asarray(clase), zmin=-0.5, zmax=n - 0.5, colorscale=escala,
+        marker_opacity=0.9, marker_line_color="#7d7b74", marker_line_width=0.7,
+        colorbar=dict(title=dict(text=leyenda, font=dict(size=12)), tickvals=list(range(n)), ticktext=etiquetas,
+                      len=0.75, thickness=16, x=0.99, xanchor="right", bgcolor="rgba(255,255,255,0.85)"),
+        customdata=d[["region", "contratos", "alertas_vigentes", "excede_tope", "riesgo_medio", "tasa_observada"]]
+        .fillna(0).values,
+        hovertemplate="<b>%{location}</b> · región %{customdata[0]}<br>Contratos: %{customdata[1]:,.0f}"
+                      "<br>Alertas abiertas: %{customdata[2]:,.0f}<br>Sobre tope legal: %{customdata[3]:,.0f}"
+                      "<br>Riesgo medio al firmar: %{customdata[4]:.0%}<br>Se desviaron (terminados): "
+                      "%{customdata[5]:.0%}<extra></extra>"))
+    mayor = d.assign(_v=v).sort_values("_v", ascending=False).iloc[0]
+    centro, zoom = encuadre(gj["features"], ancho_px=ancho, alto_px=alto - 46)
+    fig.update_layout(title=f"Más alto en {titulo_metrica.lower()}: {mayor['departamento']} "
+                            f"({pct(mayor['_v']) + ', ' + num(mayor[peso]) + ' ' + peso if es_tasa else num(mayor['_v'])})",
+                      height=alto, margin=dict(l=0, r=0, t=46, b=0), mapbox_style="white-bg",
+                      mapbox_layers=FONDO_MAPA, mapbox_center=centro, mapbox_zoom=zoom)
+    grafico(fig)
+
+
+def dona(partes, titulo, centro, alto=300):
+    """Dona para una parte de un todo (2 a 4 partes). partes = [(nombre, cantidad, color, color_del_texto)]."""
+    partes = [x for x in partes if x[1] > 0]
+    fig = go.Figure(go.Pie(
+        labels=[x[0] for x in partes], values=[x[1] for x in partes], hole=0.62, sort=False, direction="clockwise",
+        marker=dict(colors=[x[2] for x in partes], line=dict(color="white", width=2)),
+        textinfo="percent", texttemplate="%{percent:.0%}", insidetextfont=dict(color=[x[3] for x in partes], size=13),
+        hovertemplate="%{label}: %{value:,.0f} contratos (%{percent:.0%})<extra></extra>"))
+    fig.update_layout(title=titulo, height=alto, margin=dict(t=56, b=10, l=10, r=10),
+                      legend=dict(orientation="v", y=0.5, x=1.02, yanchor="middle"),
+                      annotations=[dict(text=centro, showarrow=False, font=dict(size=15, color=TINTA))])
+    return fig
 
 
 def ponderado(d, v, w):
@@ -663,8 +739,12 @@ if pagina == "Inicio":
                                hovertemplate="Firmados en %{x}: %{y:.1%} de %{customdata:,} terminados<extra></extra>"))
         fig.update_layout(title=f"{pct(tasa_antes)} de los contratos terminados de 2021–2024 tuvo adición o prórroga; "
                                 f"en {int(ult['anio'])}, {pct(ult['tasa'])}", height=330, showlegend=False,
-                          xaxis_title="Año de firma", yaxis=dict(tickformat=".0%", range=[0, fa["tasa"].max() * 1.25],
+                          xaxis=dict(title="Año de firma", type="category"),
+                          yaxis=dict(tickformat=".0%", range=[0, fa["tasa"].max() * 1.25],
                                                                  title="Terminaron con adición o prórroga"))
+        if tasa_antes is not None and len(fa) > 1:
+            fig.add_hline(y=tasa_antes, line_dash="dot", line_color=GRIS, annotation_text="Promedio 2021–2024",
+                          annotation_position="bottom left", annotation=dict(font_color=TINTA, bgcolor="white"))
         with a:
             grafico(fig, ancho=60)
     if im:
@@ -704,15 +784,23 @@ if pagina == "Inicio":
     if not tt.empty:
         total_al = int(tt["alertas_vigentes"].fillna(0).sum())
         top = tt[tt.departamento != "No Definido"].sort_values("alertas_vigentes", ascending=False).head(8)[::-1]
+        region_de = {ft["id"]: ft["properties"]["region"] for ft in geojson_departamentos()["features"]}
+        a, b = st.columns([1.5, 1])
+        with a:
+            mapa_departamentos(tt.assign(region=tt["departamento"].map(region_de)), "alertas_vigentes", False, None,
+                               "Alertas abiertas", alto=560, ancho=430)
         fig = go.Figure(go.Bar(x=top["alertas_vigentes"], y=top["departamento"], orientation="h", marker_color=NARANJAS[2],
                                text=[num(v) for v in top["alertas_vigentes"]], textposition="outside",
                                hovertemplate="%{y}: %{x:,} alertas abiertas<extra></extra>"))
         fig.update_layout(title=f"Hay {num(total_al)} alertas abiertas; {pct(top['alertas_vigentes'].sum() / max(total_al, 1))} "
-                                f"están en estos {len(top)} departamentos", height=340, showlegend=False,
-                          xaxis=dict(title="Alertas abiertas", range=[0, top["alertas_vigentes"].max() * 1.2]),
+                                f"están en estos {len(top)} departamentos", height=540, showlegend=False,
+                          xaxis=dict(title="Alertas abiertas", range=[0, top["alertas_vigentes"].max() * 1.25]),
                           yaxis=dict(automargin=True))
-        grafico(fig)
-        como_se_calcula(AYUDA_ALERTAS)
+        with b:
+            grafico(fig, ancho=34)
+        como_se_calcula(AYUDA_ALERTAS + " Mapa: pase el cursor por un departamento para ver sus cifras y los botones "
+                        "+ y − (arriba a la derecha del mapa) para acercar. Para ver sus entidades y contratos, vaya a «Priorizar auditorías» → "
+                        "Departamentos.")
 
     st.subheader("4. Qué hacer")
     a, b, c = st.columns(3)
@@ -739,19 +827,17 @@ elif pagina == "Contratos nuevos":
     df = preparar(df)
     st.caption(f"Llegaron entre el {fecha(rs['desde'])} y el {fecha(rs['hasta'])} · de mayor a menor riesgo")
     cuenta = df["nivel"].value_counts()
-    fig = go.Figure()
-    for niv, color, txt in (("Alto", NARANJAS[2], "white"), ("Medio", NARANJAS[1], TINTA), ("Bajo", NARANJAS[0], TINTA)):
-        v = int(cuenta.get(niv, 0))
-        if v:
-            fig.add_bar(x=[v], y=[""], orientation="h", name=niv, marker=dict(color=color, line=dict(color="white", width=2)),
-                        text=[f"{niv}: {num(v)}"], textposition="inside", insidetextanchor="middle",
-                        textfont=dict(color=txt), hovertemplate=f"Riesgo {niv.lower()}: {num(v)} contratos<extra></extra>")
     n_alto, n_desv = int(cuenta.get("Alto", 0)), int(df["ya_desviado"].sum())
-    fig.update_layout(barmode="stack", height=130, showlegend=False, margin=dict(t=46, b=6, l=6, r=6),
-                      title=f"{num(n_alto)} de {num(len(df))} contratos nuevos tienen riesgo alto"
-                            + (f"; {num(n_desv)} ya registran adición o prórroga" if n_desv else ""),
-                      xaxis=dict(visible=False), yaxis=dict(visible=False))
-    grafico(fig)
+    c_dona, c_cifras = st.columns([1.4, 1])
+    with c_dona:
+        grafico(dona([("Alto", int(cuenta.get("Alto", 0)), NARANJAS[2], "white"),
+                      ("Medio", int(cuenta.get("Medio", 0)), NARANJAS[1], TINTA),
+                      ("Bajo", int(cuenta.get("Bajo", 0)), NARANJAS[0], TINTA)],
+                     f"{num(n_alto)} de {num(len(df))} contratos nuevos tienen riesgo alto",
+                     f"<b>{num(len(df))}</b><br>contratos"), ancho=48)
+    c_cifras.metric("Riesgo alto", num(n_alto), help=AYUDA_NIVEL.format(habitual=pct(TASA_HABITUAL)))
+    c_cifras.metric("Ya registran adición o prórroga", num(n_desv),
+                    help="Llegaron hace poco y SECOP II ya muestra una adición en valor o una prórroga.")
     sel = tabla_seleccionable(df, "nuevos", archivo="contratos_nuevos.csv")
     st.divider()
     if sel is None:
@@ -800,11 +886,21 @@ elif pagina == "Priorizar auditorías":
         return ESTADOS[st.radio("Mostrar", list(ESTADOS), horizontal=True, key=clave, help=AYUDA_ALERTAS)]
     terr = pd.DataFrame(get("/territorio", anio=anio, tipo=tipo))
     dsel = terr if dep == "Todos" else terr[terr["departamento"] == dep]
-    k = st.columns(4)
-    k[0].metric("Contratos", num(dsel["contratos"].sum()), help="Contratos del alcance con estos filtros.")
-    k[1].metric("Alertas abiertas", num(dsel["alertas_vigentes"].sum()), help=AYUDA_ALERTAS)
-    k[2].metric("Ya desviados", num(dsel["ya_desviados"].sum()), help="Tienen al menos una adición en valor o prórroga.")
-    k[3].metric("Sobre tope legal", num(dsel["excede_tope"].sum()), help=AYUDA_TOPE)
+    n_con, n_desv = int(dsel["contratos"].sum()), int(dsel["ya_desviados"].sum())
+    vig = dsel["vigentes"].fillna(0)
+    n_vig_sin = int(round((vig * (1 - dsel["vigentes_ya_desviados"].fillna(0))).sum()))
+    c_dona, c_cifras = st.columns([1.4, 1])
+    with c_dona:
+        grafico(dona([("Ya desviados", n_desv, AZUL, "white"),
+                      ("En ejecución, sin desviación", n_vig_sin, GRIS, TINTA),
+                      ("Terminados sin desviación", max(n_con - n_desv - n_vig_sin, 0), GRIS_CLARO, TINTA)],
+                     f"{pct(n_desv / max(n_con, 1))} de los contratos ya registra adición o prórroga",
+                     f"<b>{num(n_con)}</b><br>contratos"), ancho=48)
+    k1, k2 = c_cifras.columns(2)
+    k1.metric("Contratos", num(n_con), help="Contratos del alcance con estos filtros.")
+    k2.metric("Ya desviados", num(n_desv), help="Tienen al menos una adición en valor o prórroga.")
+    k1.metric("Alertas abiertas", num(dsel["alertas_vigentes"].sum()), help=AYUDA_ALERTAS)
+    k2.metric("Sobre tope legal", num(dsel["excede_tope"].sum()), help=AYUDA_TOPE)
     t_con, t_ent, t_dep = st.tabs(["Contratos", "Entidades", "Departamentos"])
 
     with t_con:
@@ -845,40 +941,27 @@ elif pagina == "Priorizar auditorías":
             explorar_entidades(e, "ent", anio, tipo, elegir_estado)
 
     with t_dep:
-        METRICAS = {"Alertas abiertas": ("alertas_vigentes", False), "Sobre tope legal": ("excede_tope", False),
-                    "Riesgo medio al firmar": ("riesgo_medio", True), "Se desviaron (terminados)": ("tasa_observada", True)}
+        METRICAS = {"Alertas abiertas": ("alertas_vigentes", False, None),
+                    "Sobre tope legal": ("excede_tope", False, None),
+                    "Riesgo medio al firmar": ("riesgo_medio", True, "contratos"),
+                    "Se desviaron (terminados)": ("tasa_observada", True, "terminados")}
         met = st.radio("Colorear por", list(METRICAS), horizontal=True)
-        col, es_tasa = METRICAS[met]
-        gj = geojson_departamentos()
-        region_de = {ft["id"]: ft["properties"]["region"] for ft in gj["features"]}
+        col, es_tasa, peso = METRICAS[met]
+        region_de = {ft["id"]: ft["properties"]["region"] for ft in geojson_departamentos()["features"]}
         d = terr.copy()
         d["region"] = d["departamento"].map(region_de)
-        dm = d[d["region"].notna()]
-        if dm.empty:
+        if d["region"].notna().sum() == 0:
             st.info("Sin datos para esa selección.")
         else:
-            mejor = dm.sort_values(col, ascending=False).iloc[0]
-            valor_mejor = pct(mejor[col]) if es_tasa else num(mejor[col])
-            fig = go.Figure(go.Choroplethmapbox(
-                geojson=gj, locations=dm["departamento"], z=dm[col], colorscale=ESCALA, marker_opacity=0.9,
-                marker_line_color="white", marker_line_width=0.8,
-                colorbar=dict(title=met, tickformat=".0%" if es_tasa else ",.0f", len=0.7),
-                customdata=dm[["region", "contratos", "alertas_vigentes", "excede_tope", "riesgo_medio", "tasa_observada"]]
-                .fillna(0).values,
-                hovertemplate="<b>%{location}</b> · %{customdata[0]}<br>Contratos: %{customdata[1]:,.0f}"
-                              "<br>Alertas abiertas: %{customdata[2]:,.0f}<br>Sobre tope legal: %{customdata[3]:,.0f}"
-                              "<br>Riesgo medio al firmar: %{customdata[4]:.0%}<br>Se desviaron (terminados): "
-                              "%{customdata[5]:.0%}<extra></extra>"))
-            centro, zoom = encuadre(gj["features"])
-            fig.update_layout(title=f"Más alto en {met.lower()}: {mejor['departamento']} ({valor_mejor})", height=640,
-                              margin=dict(l=0, r=0, t=46, b=0), mapbox_style="white-bg", mapbox_center=centro,
-                              mapbox_zoom=zoom)
-            grafico(fig)
+            mapa_departamentos(d, col, es_tasa, peso, met, ancho=900)
             como_se_calcula("Cada departamento agrupa los contratos por la columna «departamento» de SECOP II, con los "
-                            "filtros de año y tipo. «Riesgo medio» es el promedio del riesgo al firmar; «Se desviaron» "
-                            "es la parte de los contratos ya terminados (fin pactado al menos 90 días antes del corte) "
-                            "con adición o prórroga. Un departamento con pocos contratos da cifras inestables: revise la "
-                            "columna «Contratos». Los contratos con departamento «No Definido» no aparecen en el mapa.")
+                            "filtros de año y tipo. Conteos: 5 grupos con igual número de departamentos (quintiles). "
+                            "Porcentajes: diferencia con el promedio nacional ponderado por contratos. «Riesgo medio» "
+                            "es el promedio del riesgo al firmar; «Se desviaron» es la parte de los contratos ya "
+                            "terminados (fin pactado al menos 90 días antes del corte) con adición o prórroga. Un "
+                            "departamento con pocos contratos da cifras inestables: revise la columna «Contratos». Los "
+                            "contratos con departamento «No Definido» no aparecen en el mapa. Botones + y − (arriba a la derecha "
+                            "del mapa): acercar.")
             d["riesgo_medio_pct"] = 100 * pd.to_numeric(d["riesgo_medio"], errors="coerce")
             d["tasa_pct"] = 100 * pd.to_numeric(d["tasa_observada"], errors="coerce")
             cfg_d = {"departamento": "Departamento", "region": "Región",
@@ -909,7 +992,7 @@ elif pagina == "Priorizar auditorías":
                 else:
                     explorar_entidades(ed, "dep_ent", anio, tipo, elegir_estado)
             else:
-                st.caption("Seleccione un departamento para ver sus entidades y, en ellas, sus contratos.")
+                st.caption("Seleccione un departamento en la tabla para ver sus entidades y, en ellas, sus contratos.")
 
 # ====================================================================== páginas del EQUIPO TÉCNICO
 elif pagina == "Modelo: entrenamiento y prueba":
