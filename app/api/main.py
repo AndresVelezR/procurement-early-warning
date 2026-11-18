@@ -120,6 +120,45 @@ def diagnostico():
     return json.loads(ruta.read_text())
 
 
+@app.get("/eda")
+def eda():
+    """EDA orientado a hipótesis (Spark sobre refined, solo 2021-2022): nulos, distribuciones, relación de cada variable
+    con la desviación, suavizado del historial, categorías raras, redundancia y poder univariado. Lo genera spark/eda.py."""
+    return _json_modelos("eda.json", "spark/eda.py")
+
+
+@app.get("/suavizado")
+def suavizado():
+    """Experimento: PR-AUC del modelo en 2023 con distintos suavizados m de la tasa histórica. Lo genera
+    modelo/experimento_suavizado.py."""
+    return _json_modelos("experimento_suavizado.json", "modelo/experimento_suavizado.py")
+
+
+@app.get("/lago")
+def lago():
+    """Evidencia del data lake: tablas del catálogo de Glue, consultas de Athena (bytes leídos con y sin partición y
+    formato columnar) y corridas de la orquestación con sus tiempos (escalabilidad). Lo genera infra/15_evidencia_lago.sh."""
+    return _json_modelos("lago.json", "infra/15_evidencia_lago.sh")
+
+
+def _json_modelos(nombre, origen):
+    ruta = RUTA_MODELO.parent / nombre
+    if not ruta.exists():
+        raise HTTPException(404, f"Aún no se ha generado {nombre} ({origen})")
+    return json.loads(ruta.read_text())
+
+
+@app.get("/impacto")
+def impacto():
+    """Impacto frente a no tener modelo (desviados, pesos adicionados, días de prórroga, horas) por capacidad de
+    auditoría, qué implica cada umbral y cuatro casos aplicados de 2024 con sus motivos (SHAP).
+    Lo genera modelo/impacto.py en el servidor."""
+    ruta = RUTA_MODELO.parent / "impacto.json"
+    if not ruta.exists():
+        raise HTTPException(404, "Aún no se ha corrido modelo/impacto.py")
+    return json.loads(ruta.read_text())
+
+
 @app.get("/importancia")
 def importancia():
     return consulta("SELECT * FROM importancia_variables ORDER BY importancia_shap DESC")
@@ -217,6 +256,7 @@ def entidades(limite: int = Query(50, le=1000), min_contratos: int = 20, anio: O
                count(*) FILTER (WHERE censurado = 1 AND riesgo >= 0.5 AND NOT ya_desviado) AS alertas_abiertas,
                count(*) FILTER (WHERE ya_desviado) AS ya_desviados,
                count(*) FILTER (WHERE excede_tope) AS excede_tope,
+               count(*) FILTER (WHERE percentil_en_anio >= 0.9) AS contratos_top10,
                sum(valor_inicial) AS valor_inicial_total
         FROM v_contratos WHERE {where} GROUP BY nit_entidad HAVING count(*) >= :m
         ORDER BY alertas_abiertas DESC, riesgo_medio DESC LIMIT :l""", m=min_contratos, l=limite, **p)
