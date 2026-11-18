@@ -107,7 +107,9 @@ def operativo():
 def frescura():
     d = get(f"{API}/frescura")
     assert d["ultima_actualizacion"] and d["contratos_vigentes"] > 0
-    return (f"última firma {str(d['ultima_firma'])[:10]}, revisión {d['ultima_actualizacion']['tipo']} "
+    assert (d.get("secop_publicado") or {}).get("contratos"), "falta cuándo publicó SECOP II"
+    return (f"SECOP publicó {d['secop_publicado']['contratos'][:16]} UTC, "
+            f"última firma {str(d['ultima_firma'])[:10]}, revisión {d['ultima_actualizacion']['tipo']} "
             f"{str(d['ultima_actualizacion']['ejecutada'])[:16]}, {d['contratos_vigentes']:,} vigentes")
 
 
@@ -116,7 +118,10 @@ def consulta_en_vivo():
     d = get(f"{API}/consultar?ref={idc}")
     r = d["resultados"][0]
     assert 0 <= r["riesgo"] <= 1 and r["motivos_sube"] and "ya_desviado" in r["desenlace"]
-    return f"{idc} traído de SECOP ahora: riesgo {r['riesgo']:.2f}, ¿ya se desvió? {r['desenlace']['ya_desviado']}"
+    v = r["valores"]
+    assert "valor_inicial" in v and "estado" in v["tope"], "falta el bloque de valores y tope legal"
+    return (f"{idc} traído de SECOP ahora: riesgo {r['riesgo']:.2f}, ¿ya se desvió? {r['desenlace']['ya_desviado']}, "
+            f"valor inicial {v['valor_inicial'] or 0:,.0f}, tope: {v['tope']['estado']}").replace(",", ".")
 
 
 def simulador():
@@ -136,10 +141,31 @@ def territorio():
     return f"{len(con_datos & mapa)} de {len(mapa)} departamentos del mapa con datos de 2024; nombres 100 % compatibles"
 
 
-def tamanos():
-    b = {x["tamano"]: x["contratos"] for x in get(f"{API}/seguimiento")["por_tamano"]}
-    assert set(b) <= {"Leve", "Moderada", "Alta", "Muy alta", "Sin medir"} and sum(b.values()) > 0
-    return ", ".join(f"{k} {v:,}".replace(",", ".") for k, v in b.items())
+def tope_legal():
+    filas = get(f"{API}/ranking?estado=tope&limite=50")
+    assert filas, "ningún contrato marcado sobre el tope"
+    assert all(f["excede_tope"] and f["pct_valor_smmlv"] > 0.5 and not f["regimen_especial"]
+               and f["tipo_de_contrato"] != "Interventoría" for f in filas)
+    t = sum(x["excede_tope"] for x in get(f"{API}/territorio"))
+    c = get(f"{API}/contratos/{filas[0]['id_contrato']}")["contrato"]["tope"]
+    return f"{t:,} contratos superan el 50 % en SMMLV (sin régimen especial ni interventoría); ficha: {c['estado']}".replace(",", ".")
+
+
+def entidades():
+    e = get(f"{API}/entidades?anio=2025&min_contratos=10&limite=20")
+    assert e and all(e[i]["alertas_abiertas"] >= e[i + 1]["alertas_abiertas"] for i in range(len(e) - 1))
+    r = get(f"{API}/ranking?nit={e[0]['nit_entidad']}&anio=2025&limite=5")
+    assert r and all(x["nit_entidad"] == e[0]["nit_entidad"] for x in r)
+    return f"{len(e)} entidades de 2025 ordenadas por alertas abiertas; detalle por NIT con {len(r)} contratos"
+
+
+def diagnostico():
+    d = get(f"{API}/diagnostico")
+    ap, vc = d["aprendizaje"], d["validacion"]
+    assert len(ap) == 5 and vc["arboles"] and d["segmentos_2024"]
+    return (f"PR-AUC 2023 con 10 % → 100 % de los datos: {ap[0]['pr_auc_2023']:.3f} → {ap[-1]['pr_auc_2023']:.3f}; "
+            f"mejor número de árboles en 2023: {vc['mejor_2023']} (elegidos {vc['arboles_elegidos']}); "
+            f"{len(d['segmentos_2024'])} segmentos")
 
 
 def costo_beneficio():
@@ -185,7 +211,9 @@ prueba("Consulta EN VIVO a SECOP II", consulta_en_vivo)
 prueba("Exploración ¿qué pesa en la alerta?", simulador)
 prueba("Puntuar un contrato nuevo (POST /puntuar)", puntuar)
 prueba("Mapa: nombres de departamentos compatibles", territorio)
-prueba("Tamaño de las desviaciones (leve a muy alta)", tamanos)
+prueba("Tope legal de adición en salarios mínimos (Ley 80, art. 40)", tope_legal)
+prueba("Entidades con filtros y detalle por NIT", entidades)
+prueba("Diagnóstico: curvas de aprendizaje y validación, errores por segmento", diagnostico)
 prueba("Costo-beneficio LightGBM vs regresión logística", costo_beneficio)
 if PUBLICO:
     prueba("Acceso público por HTTPS exige contraseña", publico)
