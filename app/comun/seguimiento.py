@@ -17,11 +17,13 @@ from datetime import date
 
 from sqlalchemy import text
 
+from comun.normas import TOPE_ADICION, smmlv_sql
+
 ADICIONES = "cb9c-h8sn"
 CONTRATOS = "jbjy-vk9h"
 DESDE_ALCANCE = "2021-01-01"
 PAGINA = 50_000
-TOPE_LEGAL_ADICION = 0.5     # Ley 80 de 1993, art. 40, parágrafo: las adiciones no pueden superar el 50 % del valor inicial
+TOPE_LEGAL_ADICION = TOPE_ADICION   # Ley 80 de 1993, art. 40 (detalle y excepciones en comun/normas.py)
 
 ESQUEMA = [
     "ALTER TABLE contratos_riesgo ADD COLUMN IF NOT EXISTS cargado timestamptz",
@@ -31,8 +33,10 @@ ESQUEMA = [
         fecha_detectada date, t_spark timestamp, t_viva timestamp, actualizado timestamptz DEFAULT now())""",
     """CREATE TABLE IF NOT EXISTS actualizaciones (
         ejecutada timestamptz DEFAULT now(), tipo text, desde date, contratos_nuevos int, detalle jsonb)""",
-    # Vistas que usan la API y el tablero: el contrato, su riesgo AL FIRMAR y su estado HOY.
-    """CREATE OR REPLACE VIEW v_contratos_base AS
+    # Vistas que usan la API y el tablero: el contrato, su riesgo AL FIRMAR y su estado HOY. Se recrean siempre
+    # (DROP + CREATE) para poder agregar columnas; ninguna otra vista depende de ellas.
+    "DROP VIEW IF EXISTS v_contratos, v_contratos_base CASCADE",
+    """CREATE VIEW v_contratos_base AS
        SELECT c.*, coalesce(c.cargado, c.fecha_de_firma) AS llegada,
               (o.id_contrato IS NOT NULL) AS ya_desviado, o.t_viva AS fecha_desviacion,
               coalesce(o.n_adiciones_valor, 0) AS n_adiciones_valor, coalesce(o.dias_adicionados, 0) AS dias_adicionados,
@@ -42,14 +46,30 @@ ESQUEMA = [
               CASE WHEN o.n_adiciones_valor > 0
                         AND o.valor_actual / nullif(c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)), 0) - 1 BETWEEN 0 AND 5
                    THEN o.valor_actual / nullif(c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)), 0) - 1 END
-                AS pct_valor_adicionado
+                AS pct_valor_adicionado,
+              CASE WHEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0
+                   THEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) END AS valor_inicial,
+              o.valor_actual, o.primera_adicion_valor,
+              coalesce(c.modalidad_de_contratacion ILIKE '%régimen especial%', false) AS regimen_especial,
+              -- Ley 80, art. 40: el 50 % se mide en salarios mínimos. Valor actual al SMMLV del año de la primera
+              -- adición; valor inicial al del año de firma (comun/normas.py).
+              CASE WHEN o.n_adiciones_valor > 0 AND o.valor_actual > 0 AND o.primera_adicion_valor IS NOT NULL
+                        AND c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0
+                   THEN (o.valor_actual / """ + smmlv_sql("CAST(extract(year FROM o.primera_adicion_valor) AS int)") + """)
+                        / (c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) / """ + smmlv_sql("c.anio_firma") + """) - 1
+              END AS pct_smmlv_crudo
        FROM contratos_riesgo c LEFT JOIN desviaciones_observadas o USING (id_contrato)""",
     # Tamaño de la desviación (solo se muestra; la etiqueta del modelo sigue siendo sí/no):
     #   valor agregado: < 10 % leve · 10–30 % moderada · 30–45 % alta · ≥ 45 % muy alta (cerca del tope legal del 50 %)
     #   plazo agregado: < 10 % leve · 10–30 % moderada · 30–100 % alta · ≥ 100 % muy alta (el plazo se duplicó)
     #   tamaño del contrato = la más grave de las dos; "Sin medir" si se desvió pero no hay con qué calcular el %.
-    """CREATE OR REPLACE VIEW v_contratos AS
+    # excede_tope: adición > 50 % en SMMLV donde la Ley 80 aplica sin excepción conocida (no régimen especial, no
+    # interventoría). En obra es un exceso "posible" (las mayores cantidades de obra no cuentan): el tablero lo dice.
+    """CREATE VIEW v_contratos AS
        SELECT b.*,
+              CASE WHEN b.pct_smmlv_crudo BETWEEN -0.01 AND 5 THEN b.pct_smmlv_crudo END AS pct_valor_smmlv,
+              coalesce(b.pct_smmlv_crudo > 0.5 AND b.pct_smmlv_crudo <= 5, false) AND NOT b.regimen_especial
+                AND b.tipo_de_contrato <> 'Interventoría' AS excede_tope,
               CASE greatest(b.nivel_valor, b.nivel_plazo) WHEN 1 THEN 'Leve' WHEN 2 THEN 'Moderada' WHEN 3 THEN 'Alta'
                    WHEN 4 THEN 'Muy alta' ELSE CASE WHEN b.ya_desviado THEN 'Sin medir' END END AS tamano
        FROM (SELECT d.*,
