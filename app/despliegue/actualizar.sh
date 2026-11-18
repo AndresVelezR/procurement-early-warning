@@ -27,12 +27,18 @@ if [ "${ENTRENAR:-0}" = "1" ]; then
   # Costo-beneficio frente a la regresión logística, con el modelo recién elegido (no tumba el despliegue si falla).
   docker compose --profile entrenamiento run --rm entrenamiento python modelo/costo_beneficio.py \
     || echo "AVISO: no se pudo medir el costo-beneficio"
+  # Diagnóstico: curvas de aprendizaje y de validación, errores por segmento (tampoco tumba el despliegue).
+  docker compose --profile entrenamiento run --rm entrenamiento python modelo/diagnostico.py \
+    || echo "AVISO: no se pudo correr el diagnóstico"
 fi
 docker compose up -d api tablero
 # Acceso público por HTTPS con contraseña (solo si el dueño ya creó la contraseña). El hash no va al registro.
 set +x; bash despliegue/proxy.sh || echo "AVISO: no se pudo activar el acceso público"; set -x
 
-# 4. Actualización diaria automática: temporizador de systemd, 11:00 UTC = 6:00 hora de Colombia.
+# 4. Actualización automática: temporizador de systemd, dos veces al día. datos.gov.co republica cada dataset una vez
+#    al día a horas distintas (medido: Adiciones ~06:00 UTC, Contratos ~18:30 UTC). Con una sola corrida a las 11:00
+#    UTC los contratos nuevos llegaban ~17 h tarde; la de las 21:00 UTC los recoge ~2,5 h después de publicados.
+#    11:00 UTC = 6:00 y 21:00 UTC = 16:00 hora de Colombia.
 cat > /etc/systemd/system/senal-actualizador.service <<'UNIT'
 [Unit]
 Description=Senal Temprana - puntua contratos nuevos de SECOP II y sigue sus desviaciones
@@ -44,9 +50,10 @@ ExecStart=/usr/bin/docker compose --profile actualizador run --rm actualizador
 UNIT
 cat > /etc/systemd/system/senal-actualizador.timer <<'UNIT'
 [Unit]
-Description=Senal Temprana - actualizacion diaria
+Description=Senal Temprana - actualizacion dos veces al dia
 [Timer]
 OnCalendar=*-*-* 11:00:00 UTC
+OnCalendar=*-*-* 21:00:00 UTC
 Persistent=true
 [Install]
 WantedBy=timers.target

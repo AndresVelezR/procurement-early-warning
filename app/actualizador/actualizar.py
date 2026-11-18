@@ -1,5 +1,6 @@
 """
-Actualizador diario (lo corre un temporizador de systemd en el servidor, todos los días a las 6:00 hora de Colombia).
+Actualizador (lo corre un temporizador de systemd en el servidor a las 6:00 y a las 16:00 hora de Colombia, justo después
+de que datos.gov.co suele republicar Adiciones y Contratos; ver despliegue/actualizar.sh).
 
 Etapa 1 · CONTRATOS NUEVOS. Trae los IDs de los contratos del alcance firmados en los últimos VENTANA_DIAS días y
           puntúa los que todavía no están en la base. Se compara por ID (y no por "firmados ayer") porque en SECOP
