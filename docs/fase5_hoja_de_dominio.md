@@ -8,26 +8,36 @@
    más reciente que 2024, que el modelo nunca vio.
 3. **Consulta en vivo:** cualquier contrato de SECOP II por su ID o enlace. Se consulta datos.gov.co en ese
    momento, se calculan las variables con el mismo código y se puntúa (~1 s con el ID).
-4. **Bandeja diaria:** un temporizador del servidor (6:00, hora de Colombia) trae los contratos del alcance que aún
-   no están en la base, comparando por ID todo lo firmado en los últimos 120 días. Así entran también los que se
-   publican tarde (en SECOP es común registrar días o semanas después de firmar).
+4. **Contratos nuevos, dos veces al día:** un temporizador del servidor (6:00 y 16:00, hora de Colombia) trae los
+   contratos del alcance que aún no están en la base, comparando por ID todo lo firmado en los últimos 120 días. Así
+   entran también los que se publican tarde. **Un contrato firmado hoy no aparece hoy:** datos.gov.co republica el
+   dataset de Contratos una vez al día (medido: ~18:30 UTC) y la firma más reciente suele ser de uno o dos días
+   antes (el 17-nov-2026 la última publicación era del 16-nov y la firma más reciente del 14-nov; el 16-nov fue
+   festivo). El tablero muestra las tres fechas: cuándo publicó SECOP, la firma más reciente y la última revisión.
 5. **Seguimiento diario de desviaciones:** la misma corrida revisa qué contratos ya tuvieron adición en valor o
    prórroga, desde cuándo y de qué tamaño. Cada contrato tiene dos datos separados: su **riesgo al firmar** (no
-   cambia) y su **estado hoy**. La bandeja separa "🔔 alerta, aún a tiempo" de "✔ ya ocurrió", y el historial de
-   entidades y proveedores suma las desviaciones nuevas.
+   cambia) y su **estado hoy** ("Sin adición ni prórroga", "Adición +X %", "Prórroga +X %", "Supera el tope legal").
+   El historial de entidades y proveedores suma las desviaciones nuevas.
 6. **Dos modelos, un método:** el de **evaluación** (entrena 2021–2022, prueba única 2024) es la evidencia; el
    **operativo** (misma configuración, entrena 2021–2023, calibra con 2024, valida con 2025–2026) es el que puntúa.
 7. **Explicaciones en lenguaje claro y exploración "¿qué pesa en esta alerta?":** cambia plazo, oferentes o precio y
    recalcula. Útil para entender la alerta y revisar procesos parecidos antes de firmar; no es un efecto causal.
-8. **Mapa por departamento:** riesgo medio, tasa observada o alertas vigentes por departamento, con filtro por
-   región o por departamentos sueltos. Sirve para repartir auditorías en el territorio.
-9. **Tamaño de la desviación en bandas** (solo para leer; la etiqueta del modelo sigue siendo sí/no): Leve, Moderada,
-   Alta y Muy alta, según el % de valor y de plazo agregados. Se toma la más grave de las dos.
+8. **Mapa por departamento** (pestaña de «Priorizar auditorías»): alertas abiertas, contratos sobre el tope legal,
+   riesgo medio o tasa observada. Sirve para repartir auditorías en el territorio.
+9. **Tope legal medido como dice la ley** (`comun/normas.py`): la adición se compara con el 50 % del valor inicial
+   **en salarios mínimos** (Ley 80, art. 40), no en pesos, con las excepciones de interventoría (Ley 1474, art. 85),
+   mayores cantidades de obra a precios unitarios (concepto C-017 de 2025) y régimen especial (no se rige por la
+   Ley 80). Las prórrogas no tienen tope legal en porcentaje. Reemplaza a las bandas Leve–Muy alta en el tablero: el
+   % real y el tope legal dicen más que una banda con cortes elegidos a mano (la columna `tamano` sigue en la API).
 10. **Acceso desde cualquier red:** HTTPS en el puerto 443 con contraseña (`https://<your-ip>.sslip.io`, usuario
    `auditor`). Precios y cifras en formato colombiano (punto de miles, coma decimal).
-11. **Dos vistas en el tablero:** la del auditor y una técnica oculta (interruptor «Equipo técnico» o `?vista=tecnica`)
-   con la evidencia, la operación, el costo-beneficio frente a la logística, SHAP y la metodología. Cada cifra lleva
-   «De dónde sale»: qué contratos entran, qué se cuenta y de qué tabla viene.
+11. **Tablero rediseñado por decisiones:** tres páginas para el auditor (Contratos nuevos, Consultar un contrato,
+   Priorizar auditorías con pestañas Contratos / Entidades / Departamentos). Cada fila abre la misma ficha: valor
+   inicial, valor hoy, plazo y prórroga, barra frente al tope legal y por qué del riesgo. Vista técnica oculta
+   (interruptor «Equipo técnico» o `?vista=tecnica`): entrenamiento y prueba (línea de tiempo Entrenar / Ajustar /
+   Probar / En uso, curvas de aprendizaje y de validación, errores por segmento), modelo en uso, costo-beneficio y
+   variables y fuentes. Definiciones en la ayuda de cada cifra y encabezado y en «Cómo se calcula» (se abre solo si
+   se pide); títulos declarativos calculados con los datos; sin emojis.
 
 ## Resultados
 
@@ -97,13 +107,23 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
 | Buscar contratos nuevos comparando IDs (ventana 120 días) | Pedir "los firmados ayer" | SECOP registra tarde con frecuencia y datos.gov.co recarga el dataset completo cada día (todos los registros quedan con la misma fecha de carga, verificado), así que no hay marca de "nuevo". Comparar IDs no pierde nada. |
 | Reconciliar cada día el estado de TODOS los contratos | Leer solo los cambios | Por la misma recarga diaria no hay forma confiable de saber qué cambió; la reconciliación completa es idempotente (dos corridas dan lo mismo) y cuesta ~1 minuto. |
 | Reentrenar el modelo operativo con 2021–2023 | Desplegar el mismo de la prueba (2021–2022) | Primero se demuestra el método con una prueba intocada; luego se reentrena con datos más recientes, como se hace en producción. Se valida con 2025–2026 antes de usarlo. |
-| Actualización diaria | Streaming (Kafka, Kinesis) | SECOP publica una vez al día: "tiempo real" aquí es datos de menos de 24 h y consulta en segundos. Streaming sería costo y complejidad sin beneficio. |
+| Actualización dos veces al día (6:00 y 16:00 COT) | Una vez al día / streaming (Kafka, Kinesis) | datos.gov.co republica cada dataset una vez al día a horas distintas (medido: Adiciones ~06:00 UTC, Contratos ~18:30 UTC). Con una sola corrida a las 6:00 COT los contratos nuevos llegaban ~17 h tarde; la de las 16:00 los recoge ~2,5 h después. Streaming sería costo y complejidad sin beneficio. |
 | Motor en línea propio + prueba de paridad | Recalcular con Spark para cada consulta | Spark tarda minutos en arrancar; la consulta debe tardar segundos. La paridad demuestra que ambos caminos dan lo mismo. |
 | Historial en línea = foto al corte + contratos nuevos | Recalcular todo el historial en cada consulta | Recalcular exigiría cruzar millones de filas por consulta. La foto se renueva en cada reentrenamiento. |
 | Temporizador systemd en el servidor | Lambda + EventBridge | La lógica ya vive en el contenedor de la API con el modelo cargado; un temporizador es lo más simple y auditable. En producción: EventBridge Scheduler + ECS. |
 | Carga idempotente (INSERT ... ON CONFLICT con traslape de 3 días) | Insertar solo lo nuevo | Si un día falla, el siguiente lo recupera sin duplicar. |
 | Ordenar por ID antes de entrenar | Confiar en el orden de Spark | LightGBM muestrea filas; sin orden fijo, dos corridas dan modelos levemente distintos. |
-| Bandas de tamaño: valor <10 %, 10–30 %, 30–45 %, ≥45 %; plazo <10 %, 10–30 %, 30–100 %, ≥100 % | Cambiar la etiqueta a "desviación grande" | El corte 45 % del valor marca la cercanía al tope legal del 50 % (Ley 80, art. 40), donde se amontonan los contratos (5.627 de 16.435 entre 45 % y 55 %); en plazo, ≥100 % es que se duplicó. Cambiar la etiqueta obligaría a reentrenar y reevaluar todo: las bandas informan sin tocar la evidencia. |
+| Tope legal en salarios mínimos, con excepciones por tipo y régimen | Bandas de tamaño en pesos (Leve–Muy alta) | La ley mide el 50 % en SMMLV: un contrato de 2025 adicionado en 2026 (SMMLV +23 %) puede sumar ≈ 61,5 % en pesos sin pasar el tope; medir en pesos marcaba excesos que no lo son. El 13 % de los contratos es de régimen especial (sin Ley 80) y la interventoría tiene excepción propia. Las bandas tenían cortes elegidos a mano; el % real y el tope legal no. |
+| Tres páginas del auditor y una ficha única | Seis páginas (bandeja, consulta, priorizar, mapa, entidades, guía) | Las seis repetían la misma lista. Cada página responde ahora a una decisión distinta y toda fila abre la misma ficha (profundización), como pide el criterio de interactividad. |
+| Ayuda bajo demanda (encabezados, cifras, «Cómo se calcula») | Texto «De dónde sale» bajo cada cifra | El texto permanente competía con los datos. La trazabilidad sigue ahí, a un clic, y la guía de sustentación la documenta completa. |
+| Títulos declarativos calculados con los datos | Títulos en forma de pregunta o descriptivos | La rúbrica de visualización pide títulos que cuenten el hallazgo; se calculan para que nunca afirmen algo que los datos no muestran (si la correlación es baja, el título lo dice). |
+| Forma del gráfico según la pregunta | Barras para todo | Cuadrícula de 100 para «de cada 100 revisados», puntos para comparar métodos, pesas para antes/después, líneas para curvas, barra con meta para el tope legal, mapa para territorio. |
+| Diagnóstico de sesgo y varianza (`modelo/diagnostico.py`) | Solo métricas de prueba | La rúbrica de aprendizaje automático pide curvas de aprendizaje o validación y errores por segmento; se calculan en el servidor con la misma partición y quedan en `/diagnostico`. |
+| Riesgo en pantalla entre 1 % y 99 % | Mostrar «100 %» | Una probabilidad de 0,996 redondeada a 100 % se lee como certeza. Solo cambia lo que se ve; el orden y los cálculos usan el valor exacto. |
+| Una sola cifra para «al azar» (la tasa del año) | Mostrar además el sorteo simulado | El sorteo daba 20,3 % y la tasa 21,2 %: dos números para lo mismo confundían. |
+| Filtros de arriba = toda la página; estado junto a cada lista | Estado arriba con los demás | Con el estado arriba, las cifras de la página no cambiaban con él. |
+| Títulos largos partidos en líneas | Títulos cortados | Plotly corta lo que no cabe; se parten a 70 caracteres (38 en columnas). |
+| Costo-beneficio en barras de «desviados de más» | Puntos de cada modelo de 0 a 4.000 | El mensaje es la diferencia; a esa escala no se veía. |
 | Acceso por HTTPS (Caddy + Let's Encrypt) con contraseña, dominio `<ip>.sslip.io` e IP fija | Abrir 8501 a internet / pedir a cada red que permita la IP | El 443 casi nunca está bloqueado (la red de la universidad bloqueaba 8501). La contraseña se guarda solo como hash bcrypt cifrado en SSM; la API sigue cerrada. sslip.io evita comprar un dominio para el piloto. |
 | «Estimado vs observado» con los mismos contratos (terminados) y desde 2025 | Riesgo de todos vs tasa de los terminados, todos los años | Comparar grupos distintos no mide nada, y con 2021–2023 el modelo ya conocía el desenlace. Se agregó `riesgo_medio_terminados` a `/territorio` y el gráfico avisa si se eligen años vistos. |
 | Vista técnica oculta en el mismo tablero | Dos aplicaciones | Mismo acceso y mismo despliegue; el auditor no ve métricas que no necesita. Es separación de uso, no de seguridad (todo está tras la contraseña). |
@@ -125,11 +145,14 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
   consultas y una base administrada.
 - **Mapa:** los departamentos con pocos contratos tienen cifras inestables (la tabla muestra cuántos hay); los
   contratos con departamento "No Definido" se cuentan pero no se pintan.
+- El valor inicial se reconstruye (precio base × (1 − descuento)): SECOP II no lo publica aparte porque el campo
+  «valor del contrato» se actualiza con cada adición. El % en salarios mínimos usa el año de la primera adición: si
+  hubo adiciones en años posteriores, el % real es igual o menor (aproximación conservadora).
 - Buscar por enlace del proceso tarda ~13 s (la búsqueda por URL de datos.gov.co es lenta); por ID, ~1 s.
 
 ## 3 preguntas que te haría el jurado
 
-1. **"¿Esto sirve hoy o solo para el pasado?"** → Hoy: cada madrugada puntúa lo firmado el día anterior y cualquier
+1. **"¿Esto sirve hoy o solo para el pasado?"** → Hoy: dos veces al día puntúa lo que SECOP acaba de publicar y cualquier
    contrato se consulta en vivo. Y está comprobado en 2025–2026, contratos que el modelo nunca vio: 64 de cada 100
    del top 10 % se desviaron.
 2. **"¿Cómo garantizan que la consulta en vivo calcula lo mismo que el entrenamiento?"** → Mismo módulo de variables

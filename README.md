@@ -40,16 +40,18 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 
 ```bash
 ./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
-./infra/probar_app.sh     # 17 pruebas de humo (18 si el acceso HTTPS está activo)
+./infra/probar_app.sh     # 19 pruebas de humo (20 si el acceso HTTPS está activo)
 ./infra/apagar_app.sh     # apaga para no gastar créditos
 ```
 
 **Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
 (Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
-**Dos vistas en el tablero:** la del auditor (bandeja, consulta, priorización, mapa, entidades) y una técnica oculta
-(evidencia, operación, costo-beneficio, SHAP, metodología) que se abre con el interruptor «Equipo técnico» o con
-`?vista=tecnica`. Cada cifra trae debajo «De dónde sale».
+**Dos vistas en el tablero:** la del auditor (Contratos nuevos, Consultar un contrato, Priorizar auditorías; cada
+fila abre la misma ficha con valor inicial, valor hoy, prórroga, tope legal en salarios mínimos y por qué del riesgo)
+y una técnica oculta (entrenamiento y prueba, modelo en uso, costo-beneficio, variables y fuentes) que se abre con el
+interruptor «Equipo técnico» o con `?vista=tecnica`. Las definiciones están en la ayuda de cada cifra y en «Cómo se
+calcula».
 
 ## Estructura
 

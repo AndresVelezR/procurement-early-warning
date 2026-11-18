@@ -71,6 +71,49 @@ que es el paso más pesado (minutos al reentrenar, milisegundos por consulta). L
 comparación en cada reentrenamiento y como respaldo. Lo que no se midió: el costo de una auditoría (si cuesta C, igualar
 a LightGBM con la logística cuesta 457 × C más al año).
 
+## Diagnóstico: ¿le falta aprender o memoriza? ¿dónde se equivoca más?
+
+Corrido en el servidor con `app/modelo/diagnostico.py` (misma partición y misma configuración ya elegida). Resultado en
+`docs/diagnostico_2026-11-16.json`, en `GET /diagnostico` y en la página técnica «Modelo: entrenamiento y prueba».
+
+**Curva de aprendizaje** (PR-AUC; al azar sería la tasa base):
+
+| Datos de 2021–2022 usados | Contratos | Entrenamiento | 2023 (no vistos) | Brecha |
+|---|---|---|---|---|
+| 10 % | 6.869 | 0,750 | 0,401 | 0,35 |
+| 25 % | 17.172 | 0,766 | 0,424 | 0,34 |
+| 50 % | 34.344 | 0,719 | 0,441 | 0,28 |
+| 75 % | 51.515 | 0,674 | 0,447 | 0,23 |
+| 100 % | 68.687 | 0,647 | 0,459 | 0,19 |
+
+Lectura: con más datos el modelo memoriza menos (la de entrenamiento baja) y generaliza mejor (la de 2023 sube); la
+brecha se cierra pero no desaparece, y 2023 todavía sube al final (+0,012 del 75 % al 100 %). Queda algo de **varianza**
+que más historia reduce. Eso justifica que el modelo en uso se reentrene con 2021–2023: en 2025–2026 acierta 66,1 de
+cada 100 revisados frente a 63,1 del modelo de evaluación (fase 5).
+
+**Curva de validación** (número de árboles, hasta 800): la PR-AUC de 2023 es máxima con **292 árboles**, exactamente los
+que eligió el freno temprano. Con 800 árboles el entrenamiento llega a 0,792 y 2023 baja a 0,454: agregar árboles
+después de ese punto solo memoriza (sobreajuste).
+
+**Errores por segmento** (prueba 2024; dentro de cada grupo se revisa 1 de cada 10 de mayor riesgo):
+
+| Segmento | Contratos | Tasa del grupo | Acierto revisando 1 de 10 | Veces el azar |
+|---|---|---|---|---|
+| Entidad sin contratos previos | 328 | 17,4 % | 39,4 % | 2,3 |
+| Entidad con 1 a 19 previos | 5.113 | 17,2 % | 41,5 % | 2,4 |
+| Entidad con 20 o más previos | 38.307 | 21,8 % | 59,2 % | 2,7 |
+| Menos de $ 20 millones | 10.315 | 11,4 % | 41,7 % | 3,6 |
+| $ 20 a 100 millones | 17.896 | 17,4 % | 43,6 % | 2,5 |
+| $ 100 a 500 millones | 9.446 | 27,2 % | 58,4 % | 2,2 |
+| Más de $ 500 millones | 5.959 | 39,6 % | 74,0 % | 1,9 |
+| Régimen especial (sin Ley 80) | 6.554 | 17,3 % | 41,7 % | 2,4 |
+| Estatuto general (Ley 80) | 37.194 | 21,9 % | 59,8 % | 2,7 |
+| Interventoría | 1.357 | 56,0 % | 75,7 % | 1,4 |
+
+Lectura: el modelo acierta menos donde le falta su señal más fuerte, el historial de la entidad (entidades nuevas o con
+pocos contratos), y en contratos pequeños y de régimen especial. Aun así supera al azar del propio grupo en todos. El
+menor margen es interventoría, porque ya se desvía más de la mitad: ahí hay poco que ordenar.
+
 ## Por qué así (y qué se descartó)
 
 | Decisión | Alternativa descartada | Por qué |
@@ -89,10 +132,11 @@ a LightGBM con la logística cuesta 457 × C más al año).
 
 - Es una **alerta de priorización**, no una prueba de irregularidad: muchas adiciones y prórrogas son legítimas.
 - La etiqueta mide desviaciones **registradas** en SECOP II; si una entidad no registra, parece "sana".
-- Las tasas históricas favorecen a entidades con historia; una entidad nueva recibe la tasa general.
+- Las tasas históricas favorecen a entidades con historia; una entidad nueva recibe la tasa general. Medido: con
+  entidades sin contratos previos acierta 39 de cada 100 revisados, frente a 59 con entidades de 20 o más previos.
 - Hay 527 contratos censurados en 2023–2024 con más desviación de lo normal (contratos largos con prórroga temprana).
 
-## 3 preguntas que te haría el jurado
+## Preguntas que te haría el jurado
 
 1. **"¿Su modelo no estará aprendiendo solo que las obras se desvían más?"** → No: dentro de cada tipo, el top 10 %
    duplica o triplica la tasa del tipo (suministros: 18,6 % → 43,7 %). Además, la regla por tipo queda 16 puntos debajo.
@@ -101,5 +145,7 @@ a LightGBM con la logística cuesta 457 × C más al año).
 3. **"¿Por qué LightGBM y no la regresión logística, que es más simple?"** → Porque con el mismo esfuerzo encuentra
    188 desviados más en 2024 (+4,3 puntos, IC 95 % [+2,9; +5,6]) y 132 más en 2025–2026, por una décima de centavo de
    dólar más por entrenamiento. El precio es la explicación: se paga con SHAP exacto.
-4. **"¿Qué significa un riesgo de 0,7?"** → Que de 100 contratos con ese puntaje, unos 70 terminan con adición o
+4. **"¿Hay sobreajuste?"** → Algo, y está medido: la brecha entrenamiento–2023 baja de 0,35 a 0,19 al usar todos los
+   datos, y el número de árboles (292) es justo donde 2023 deja de mejorar. Más árboles solo memorizan.
+5. **"¿Qué significa un riesgo de 0,7?"** → Que de 100 contratos con ese puntaje, unos 70 terminan con adición o
    prórroga (en 2024 fue 74 % para el rango 0,7–0,95).
