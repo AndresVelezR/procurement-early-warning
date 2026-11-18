@@ -24,6 +24,9 @@ docker compose --profile entrenamiento --profile actualizador build
 docker compose up -d db
 if [ "${ENTRENAR:-0}" = "1" ]; then
   docker compose --profile entrenamiento run --rm entrenamiento
+  # Ficha de versión (huella SHA-256, fecha, configuración y resultado); S3 guarda las versiones anteriores.
+  docker compose --profile entrenamiento run --rm entrenamiento python modelo/version.py \
+    || echo "AVISO: no se pudo escribir la ficha de versión"
   # Costo-beneficio frente a la regresión logística, con el modelo recién elegido (no tumba el despliegue si falla).
   docker compose --profile entrenamiento run --rm entrenamiento python modelo/costo_beneficio.py \
     || echo "AVISO: no se pudo medir el costo-beneficio"

@@ -94,6 +94,7 @@ FECHA_CORTE=2026-11-16 ./infra/03_lanzar_ingesta.sh
 ./infra/14_orquestacion.sh --correr 2026-11-16 [--reentrenar] [--ejecutores N]
 ./infra/05_correr_spark.sh spark/eda.py senal-temprana-<AWS_ACCOUNT_ID> 2026-11-16   # EDA (solo 2021-2022)
 ./infra/15_evidencia_lago.sh                  # junta evidencia del lago y del EDA para docs/ y el tablero
+./infra/16_versionado_modelos.sh              # versionado del bucket: guarda los modelos anteriores 90 días
 ```
 
 La ingesta, al terminar con todos los conteos cuadrados, dispara la máquina de estados (configurado en
