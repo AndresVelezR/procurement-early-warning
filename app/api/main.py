@@ -167,7 +167,8 @@ def importancia():
 @app.get("/filtros")
 def filtros():
     q = lambda c: [r["v"] for r in consulta(f"SELECT DISTINCT {c} AS v FROM contratos_riesgo WHERE {c} IS NOT NULL ORDER BY 1")]  # noqa: E731
-    return {"anio_firma": q("anio_firma"), "tipo_de_contrato": q("tipo_de_contrato"), "departamento": q("departamento")}
+    return {"anio_firma": q("anio_firma"), "tipo_de_contrato": q("tipo_de_contrato"), "departamento": q("departamento"),
+            "modalidad_de_contratacion": q("modalidad_de_contratacion")}
 
 
 COLS_LISTA = """id_contrato, nombre_entidad, nit_entidad, tipo_de_contrato, modalidad_de_contratacion, departamento,
@@ -198,13 +199,30 @@ def _filtros_sql(anio, tipo, departamento, solo_vigentes, estado=None):
     return " AND ".join(cond), p
 
 
+def _extra(where, p, modalidad=None, desde=None, hasta=None, deps=None):
+    """Filtros comunes del tablero: modalidad, periodo de firma [desde, hasta] y una lista de departamentos separados
+    por «|» (una región natural o la jurisdicción de quien consulta)."""
+    if modalidad:
+        where += " AND modalidad_de_contratacion = :mod"; p["mod"] = modalidad
+    if desde:
+        where += " AND fecha_de_firma >= CAST(:desde AS date)"; p["desde"] = desde
+    if hasta:
+        where += " AND fecha_de_firma < CAST(:hasta AS date) + 1"; p["hasta"] = hasta
+    if deps:
+        lista = [d for d in deps.split("|") if d]
+        where += " AND departamento = ANY(:deps)"; p["deps"] = lista
+    return where, p
+
+
 @app.get("/ranking")
 def ranking(anio: Optional[int] = None, tipo: Optional[str] = None, departamento: Optional[str] = None,
             solo_vigentes: bool = False, estado: Optional[str] = Query(None, pattern="^(alerta|abierto|desviado|tope)$"),
-            nit: Optional[str] = None, limite: int = Query(100, le=5000)):
+            nit: Optional[str] = None, limite: int = Query(100, le=5000), modalidad: Optional[str] = None,
+            deps: Optional[str] = None):
     """Contratos ordenados de mayor a menor riesgo: la lista de priorización para auditoría.
     estado=alerta: solo los que aún no se desvían; estado=desviado: solo los que ya se desviaron."""
     where, p = _filtros_sql(anio, tipo, departamento, solo_vigentes, estado)
+    where, p = _extra(where, p, modalidad, deps=deps)
     if nit:
         where += " AND nit_entidad = :nit"
         p["nit"] = nit
@@ -214,10 +232,12 @@ def ranking(anio: Optional[int] = None, tipo: Optional[str] = None, departamento
 
 @app.get("/bandeja")
 def bandeja(dias: int = Query(7, ge=1, le=90), tipo: Optional[str] = None, departamento: Optional[str] = None,
-            estado: Optional[str] = Query(None, pattern="^(alerta|abierto|desviado|tope)$"), limite: int = Query(200, le=5000)):
+            estado: Optional[str] = Query(None, pattern="^(alerta|abierto|desviado|tope)$"), limite: int = Query(200, le=5000),
+            modalidad: Optional[str] = None, deps: Optional[str] = None):
     """Contratos que LLEGARON al sistema en los últimos `dias` días (por firma reciente o por publicación tardía),
     de mayor a menor riesgo. La ventana se cuenta desde la llegada más reciente."""
     where, p = _filtros_sql(None, tipo, departamento, False, estado)
+    where, p = _extra(where, p, modalidad, deps=deps)
     ventana = "llegada >= (SELECT max(coalesce(cargado, fecha_de_firma)) FROM contratos_riesgo) - make_interval(days => :dias)"
     filas = consulta(f"""SELECT {COLS_LISTA} FROM v_contratos WHERE {where} AND {ventana}
                          ORDER BY riesgo DESC LIMIT :limite""", dias=dias, limite=limite, **p)
@@ -245,13 +265,21 @@ def contrato(id_contrato: str):
 
 @app.get("/entidades")
 def entidades(limite: int = Query(50, le=1000), min_contratos: int = 20, anio: Optional[int] = None,
-              tipo: Optional[str] = None, departamento: Optional[str] = None):
+              tipo: Optional[str] = None, departamento: Optional[str] = None, modalidad: Optional[str] = None,
+              desde: Optional[str] = None, hasta: Optional[str] = None, deps: Optional[str] = None):
     """Entidades con los mismos filtros del tablero, ordenadas por alertas abiertas (contratos en ejecución con
     riesgo alto y aún sin desviación: donde una auditoría todavía llega a tiempo)."""
     where, p = _filtros_sql(anio, tipo, departamento, False)
+    where, p = _extra(where, p, modalidad, desde, hasta, deps)
     return consulta(f"""
-        SELECT nit_entidad, max(nombre_entidad) AS nombre_entidad, max(departamento) AS departamento,
+        SELECT nit_entidad, max(nombre_entidad) AS nombre_entidad,
+               mode() WITHIN GROUP (ORDER BY departamento) AS departamento,   -- el más frecuente, no el último alfabético
                count(*) AS contratos, avg(riesgo) AS riesgo_medio,
+               count(*) FILTER (WHERE censurado = 0) AS terminados,
+               count(*) FILTER (WHERE censurado = 0 AND y = 1) AS desviados_terminados,
+               count(*) FILTER (WHERE censurado = 1) AS vigentes,
+               avg(riesgo) FILTER (WHERE censurado = 1) AS riesgo_medio_vigentes,
+               sum(valor_actual - valor_inicial) FILTER (WHERE pct_valor_adicionado IS NOT NULL) AS pesos_adicionados,
                avg(y) FILTER (WHERE censurado = 0) AS tasa_observada,
                count(*) FILTER (WHERE censurado = 1 AND riesgo >= 0.5 AND NOT ya_desviado) AS alertas_abiertas,
                count(*) FILTER (WHERE ya_desviado) AS ya_desviados,
@@ -272,16 +300,81 @@ def entidad(nit: str):
            FROM contratos_riesgo WHERE nit_entidad = :n ORDER BY riesgo DESC LIMIT 20""", n=nit)}
 
 
+@app.get("/entidades/{nit}/contratos")
+def contratos_de_entidad(nit: str, limite: int = Query(400, le=2000)):
+    """Contratos de una entidad para su línea de tiempo: firma, fin pactado, prórroga, adiciones, riesgo y estado."""
+    return consulta(f"""SELECT {COLS_LISTA}, fin_pactado, primera_adicion_valor
+                        FROM v_contratos WHERE nit_entidad = :n ORDER BY fecha_de_firma DESC LIMIT :l""", n=nit, l=limite)
+
+
+@app.get("/serie")
+def serie(semanas: int = Query(26, ge=4, le=104), tipo: Optional[str] = None, departamento: Optional[str] = None,
+          modalidad: Optional[str] = None, deps: Optional[str] = None):
+    """Flujos semanales (lunes a domingo) contados hacia atrás desde la llegada más reciente: contratos que llegaron,
+    alertas nuevas (llegaron con riesgo alto), desviaciones detectadas y adiciones que pasan el tope legal."""
+    where, p = _filtros_sql(None, tipo, departamento, False)
+    where, p = _extra(where, p, modalidad, deps=deps)
+    return consulta(f"""
+        WITH fin AS (SELECT date_trunc('week', max(coalesce(cargado, fecha_de_firma))) AS f FROM contratos_riesgo),
+             semanas AS (SELECT generate_series((SELECT f FROM fin) - make_interval(weeks => :s - 1), (SELECT f FROM fin),
+                                                interval '1 week') AS semana),
+             llegan AS (SELECT date_trunc('week', llegada) AS semana, count(*) AS llegados,
+                               count(*) FILTER (WHERE riesgo >= 0.5) AS alertas_nuevas
+                        FROM v_contratos WHERE {where} GROUP BY 1),
+             desv AS (SELECT date_trunc('week', fecha_desviacion) AS semana, count(*) AS desviaciones,
+                             count(*) FILTER (WHERE excede_tope) AS sobre_tope
+                      FROM v_contratos WHERE {where} AND fecha_desviacion IS NOT NULL GROUP BY 1)
+        SELECT s.semana, coalesce(l.llegados, 0) AS llegados, coalesce(l.alertas_nuevas, 0) AS alertas_nuevas,
+               coalesce(d.desviaciones, 0) AS desviaciones, coalesce(d.sobre_tope, 0) AS sobre_tope
+        FROM semanas s LEFT JOIN llegan l USING (semana) LEFT JOIN desv d USING (semana) ORDER BY s.semana""",
+                    s=semanas, **p)
+
+
+@app.get("/patrones")
+def patrones(tipo: Optional[str] = None, departamento: Optional[str] = None, desde: Optional[str] = None,
+             hasta: Optional[str] = None, deps: Optional[str] = None, nit: Optional[str] = None):
+    """Tasa de desviación de los contratos TERMINADOS por tipo de contrato y modalidad (lo observado, no lo estimado)."""
+    where, p = _filtros_sql(None, tipo, departamento, False)
+    where, p = _extra(where, p, None, desde, hasta, deps)
+    if nit:
+        where += " AND nit_entidad = :nit"; p["nit"] = nit
+    return consulta(f"""SELECT tipo_de_contrato, modalidad_de_contratacion, count(*) AS terminados, avg(y) AS tasa
+                        FROM v_contratos WHERE {where} AND censurado = 0
+                        GROUP BY 1, 2 ORDER BY 1, 2""", **p)
+
+
+@app.get("/ventana")
+def ventana(tipo: Optional[str] = None, departamento: Optional[str] = None, modalidad: Optional[str] = None,
+            deps: Optional[str] = None):
+    """Ventana de auditoría: en qué punto del plazo pactado se conoce la desviación de los contratos TERMINADOS, por
+    nivel de riesgo al firmar. Por cada nivel: contratos terminados y desviados por tramo de 10 % del plazo
+    transcurrido (110 % = después del fin pactado). El tablero acumula los tramos (incidencia acumulada)."""
+    where, p = _filtros_sql(None, tipo, departamento, False)
+    where, p = _extra(where, p, modalidad, deps=deps)
+    nivel = "CASE WHEN riesgo >= 0.5 THEN 'Alto' WHEN riesgo >= 0.3 THEN 'Medio' ELSE 'Bajo' END"
+    total = consulta(f"SELECT {nivel} AS nivel, count(*) AS terminados FROM v_contratos "
+                     f"WHERE {where} AND censurado = 0 GROUP BY 1", **p)
+    tramos = consulta(f"""
+        SELECT {nivel} AS nivel,
+               least(110, 10 * ceil(10.0 * extract(epoch FROM fecha_desviacion - fecha_de_firma) / 86400.0
+                                    / duracion_pactada_dias)) AS tramo, count(*) AS desviados
+        FROM v_contratos WHERE {where} AND censurado = 0 AND ya_desviado AND fecha_desviacion IS NOT NULL
+          AND duracion_pactada_dias > 0 GROUP BY 1, 2 ORDER BY 1, 2""", **p)
+    return {"terminados": total, "tramos": tramos}
+
+
 @app.get("/departamentos")
 def departamentos():
     return consulta("SELECT * FROM resumen_departamentos ORDER BY riesgo_medio DESC")
 
 
 @app.get("/territorio")
-def territorio(anio: Optional[int] = None, tipo: Optional[str] = None):
+def territorio(anio: Optional[int] = None, tipo: Optional[str] = None, modalidad: Optional[str] = None,
+               desde: Optional[str] = None, hasta: Optional[str] = None):
     """Resumen por departamento para el mapa: riesgo estimado, desviación real de los terminados y, de los que aún
     están en ejecución, cuántos tienen riesgo alto y cuántos ya se desviaron."""
     where, p = _filtros_sql(anio, tipo, None, False)
+    where, p = _extra(where, p, modalidad, desde, hasta)
     return consulta(f"""
         SELECT departamento, count(*) AS contratos, avg(riesgo) AS riesgo_medio,
                avg(riesgo) FILTER (WHERE censurado = 0) AS riesgo_medio_terminados,
