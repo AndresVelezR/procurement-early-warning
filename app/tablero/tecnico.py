@@ -740,3 +740,22 @@ def evidencia():
                     "(fin pactado al menos 90 días antes del corte). La subida de 2025 no es un efecto de mezcla: con "
                     "la misma regla un año antes, todos los plazos suben, sobre todo por prórrogas (página «El modelo "
                     "en uso»).")
+
+
+def territorio():
+    """Análisis que sustenta el plan de auditoría (salen de la vista del auditor para que no se sature): cuándo
+    aparecen las desviaciones, qué combinaciones de tipo y modalidad se desvían más y qué entidades se salen de lo
+    esperable para su tamaño. Todo a nivel nacional."""
+    from auditor import _embudo, _patrones, _senal, _ventana
+    st.title("Territorio y entidades")
+    terr = pd.DataFrame(get("/territorio"))
+    p0 = float((terr["tasa_observada"].fillna(0) * terr["terminados"].fillna(0)).sum() / terr["terminados"].fillna(0).sum())
+    _ventana({})
+    a, b = st.columns([1, 1.1], gap="large")
+    with a:
+        _patrones({"desde": None, "hasta": None}, None, None, p0)
+    with b:
+        e = pd.DataFrame(get("/entidades", limite=1000, min_contratos=10))
+        e = e[e["terminados"] >= 5].copy()
+        e["senal"] = [_senal(r, n, p0) for r, n in zip(e["tasa_observada"], e["terminados"])]
+        _embudo(e, p0, None)

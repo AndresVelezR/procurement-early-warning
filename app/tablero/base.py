@@ -407,20 +407,12 @@ TODAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_ini
          "id_contrato"]
 
 
-def tabla_contratos(df, clave, cortas=CORTAS, todas=TODAS, archivo="senal_temprana.csv", alto=None):
-    """Tabla con las columnas que deciden y etiquetas de color. «Todas las columnas» muestra el resto y permite
-    descargar. Al seleccionar una fila abre el expediente de ese contrato."""
-    todo = st.session_state.get(f"todo_{clave}", False)
-    cols = [c for c in (todas if todo else cortas) if c in df]
-    vista_ = df[cols].reset_index(drop=True)
-    ev = st.dataframe(_estilo_tabla(vista_), column_config=config_columnas(), hide_index=True,
+def tabla_contratos(df, clave, cortas=CORTAS, alto=None, **_):
+    """Tabla corta con etiquetas de color. Al seleccionar una fila abre el expediente de ese contrato."""
+    cols = [c for c in cortas if c in df]
+    ev = st.dataframe(_estilo_tabla(df[cols].reset_index(drop=True)), column_config=config_columnas(), hide_index=True,
                       width="stretch", on_select="rerun", selection_mode="single-row", key=f"tabla_{clave}",
                       height=alto or min(38 + 35 * max(len(df), 1), 420))
-    a, b = st.columns([1, 1])
-    a.toggle("Más columnas", key=f"todo_{clave}", help="Muestra todas las columnas y permite descargar la tabla.")
-    if todo:
-        b.download_button("Descargar CSV", df[cols].to_csv(index=False).encode("utf-8"), archivo, key=f"csv_{clave}",
-                          icon=":material/download:")
     filas = ev["selection"]["rows"]
     if filas:
         abrir_expediente(df.iloc[filas[0]]["id_contrato"])
