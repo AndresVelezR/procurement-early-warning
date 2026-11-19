@@ -5,6 +5,7 @@ RUN pip install --no-cache-dir -r tablero/requirements.txt
 COPY tablero/ tablero/
 RUN useradd -m senal
 USER senal
+# Se corre desde tablero/ para que Streamlit lea el tema institucional de tablero/.streamlit/config.toml.
+WORKDIR /app/tablero
 EXPOSE 8501
-CMD ["streamlit", "run", "tablero/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--browser.gatherUsageStats=false", \
-     "--theme.base=light", "--theme.primaryColor=#2a78d6", "--client.toolbarMode=minimal"]
+CMD ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0"]

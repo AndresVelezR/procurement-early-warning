@@ -1,0 +1,501 @@
+"""Piezas comunes del tablero: acceso a la API, formatos colombianos, colores, gráficos, tablas y filtros.
+
+Reglas de diseño que siguen todas las páginas (rúbrica de Visualización y pedido del profesor):
+  * Cada gráfico responde una pregunta de una decisión del auditor; si no responde ninguna, no va.
+  * Título corto, explícito y declarativo (dice el hallazgo, con la cifra calculada), nunca una pregunta.
+  * Ejes con etiqueta y, como mucho, una anotación discreta. La interpretación va en el ícono de ayuda del título
+    (escrita para alguien sin contexto), no en párrafos sobre el gráfico.
+  * Ningún gráfico repite a otro. La única repetición permitida es la vista alternativa (íconos sobre el gráfico),
+    que muestra los mismos datos en otra forma para quien prefiera leerlos así.
+  * Los gráficos filtran las tablas: un clic o una selección cambia lo que se lista debajo.
+  * Colores con función fija: naranjas = nivel de riesgo (rampa de un tono, validada), azul/gris/naranja = por
+    debajo/cerca/encima del promedio nacional (divergente, validada), rojo = sobre el tope legal (estado crítico,
+    siempre con texto). Validados con el validador de paletas (daltonismo y contraste).
+"""
+import json
+import math
+import os
+import textwrap
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import plotly.io as pio
+import requests
+import streamlit as st
+
+API = os.environ.get("API_URL", "http://api:8000")
+DATOS = Path(__file__).parent / "datos"
+
+# ---------------------------------------------------------------------- colores
+TINTA, TINTA_2, TENUE = "#14202b", "#4a5560", "#7a848d"
+REJILLA, EJE, SUPERFICIE, VACIO = "#e3e6e9", "#c3c8cd", "#ffffff", "#eceef0"
+MARCA = "#123b5a"                                    # azul institucional (encabezado y acentos)
+AZUL, GRIS_OSC, GRIS, GRIS_CLARO, ROJO = "#2a78d6", "#52514e", "#9a9890", "#c3c2b7", "#d03b3b"
+NARANJAS = ["#f0a06a", "#e0703c", "#bb4a1f", "#7f2a0e"]
+# Nivel de riesgo: rampa ordinal de un tono (validada: monótona, pasos visibles, el más claro ≥ 2:1 sobre blanco).
+NIVEL_COLOR = {"Bajo": "#f0a06a", "Medio": "#d0602c", "Alto": "#7f2a0e"}
+NIVEL_TEXTO = {"Bajo": TINTA, "Medio": "#ffffff", "Alto": "#ffffff"}
+# Frente al promedio nacional: azul debajo, gris cerca, naranja encima (divergente con punto medio gris, validada).
+CLASES_TASA = ["#184f95", "#5598e7", "#d9d7cf", "#e0703c", "#953812"]
+COLOR_MODELO = {"Azar": GRIS_CLARO, "Regla: tipo de contrato": GRIS, "Regla: historial de la entidad": GRIS,
+                "Regresión logística": GRIS_OSC, "Random Forest": GRIS_OSC, "LightGBM": AZUL, "LightGBM operativo (2021-2023)": AZUL,
+                "LightGBM de evaluación (2021-2022)": GRIS_OSC}
+NOMBRES_MODELO = {"Azar": "Revisar al azar", "LightGBM": "Señal Temprana (LightGBM)",
+                  "Regla: tipo de contrato": "Regla: según el tipo de contrato",
+                  "Regla: historial de la entidad": "Regla: según el historial de la entidad",
+                  "LightGBM operativo (2021-2023)": "Señal Temprana en uso (2021–2023)",
+                  "LightGBM de evaluación (2021-2022)": "Señal Temprana de evaluación (2021–2022)"}
+FUENTE = "IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
+
+pio.templates["senal"] = go.layout.Template(data=dict(bar=[go.Bar(cliponaxis=False, textfont=dict(color=TINTA))]), layout=dict(
+    separators=",.", font=dict(family=FUENTE, size=13, color=TINTA), title=dict(text=""),
+    colorway=[AZUL, GRIS_OSC, GRIS, NARANJAS[1]], plot_bgcolor=SUPERFICIE, paper_bgcolor=SUPERFICIE,
+    xaxis=dict(gridcolor=REJILLA, linecolor=EJE, zerolinecolor=EJE, tickfont=dict(color=TINTA_2),
+               title=dict(font=dict(color=TINTA_2, size=12))),
+    yaxis=dict(gridcolor=REJILLA, linecolor=EJE, zerolinecolor=EJE, tickfont=dict(color=TINTA_2),
+               title=dict(font=dict(color=TINTA_2, size=12))),
+    legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, font=dict(color=TINTA_2), title_text=""),
+    margin=dict(t=16, l=10, r=10, b=10), hoverlabel=dict(font_size=13, font_family=FUENTE, bgcolor="white",
+                                                         bordercolor=EJE), bargap=0.25))
+pio.templates.default = "plotly_white+senal"
+
+
+# ---------------------------------------------------------------------- acceso a la API
+@st.cache_data(ttl=300, show_spinner=False)
+def get(ruta, **params):
+    r = requests.get(f"{API}{ruta}", params={k: v for k, v in params.items() if v not in (None, "Todos", "Todas")},
+                     timeout=60)
+    r.raise_for_status()
+    return r.json()
+
+
+def get_opcional(ruta, **params):
+    try:
+        return get(ruta, **params)
+    except requests.RequestException:
+        return None
+
+
+def post(ruta, cuerpo):
+    r = requests.post(f"{API}{ruta}", json=cuerpo, timeout=60)
+    r.raise_for_status()
+    return r.json()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def consultar_vivo(ref):
+    r = requests.get(f"{API}/consultar", params={"ref": ref}, timeout=180)
+    try:
+        return r.status_code, r.json()
+    except ValueError:
+        return r.status_code, {"detail": r.text[:300]}
+
+
+def metricas():
+    return get("/metricas")
+
+
+def tasa_habitual():
+    """Lo habitual: tasa de desviación de los terminados de 2025-2026 (validación del modelo en uso)."""
+    m = metricas()
+    vo = (m.get("operativo") or {}).get("validacion") or {}
+    op = {r["modelo"]: r for r in vo.get("tabla", [])}.get("LightGBM operativo (2021-2023)")
+    return op["tasa_base"] if op else {r["modelo"]: r for r in m["prueba_2024"]}["LightGBM"]["tasa_base"]
+
+
+# ---------------------------------------------------------------------- formatos (colombianos)
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def vacio(x):
+    return x is None or (isinstance(x, float) and math.isnan(x))
+
+
+def num(x, dec=0):
+    if vacio(x):
+        return "—"
+    return f"{x:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def pct(x, dec=0):
+    return "—" if vacio(x) else f"{num(100 * x, dec)} %"
+
+
+def pct_riesgo(x):
+    """Probabilidad del modelo en pantalla, entre 1 % y 99 %: redondear 0,996 a «100 %» se lee como certeza."""
+    return "—" if vacio(x) else pct(min(max(float(x), 0.01), 0.99))
+
+
+def pesos(x):
+    return "—" if vacio(x) else f"$ {num(x)}"
+
+
+def millones(x):
+    """Cifra en millones de pesos con un decimal si es pequeña: 1.234,5."""
+    return "—" if vacio(x) else num(x / 1e6, 1 if abs(x) < 1e9 else 0)
+
+
+def fecha(x):
+    if vacio(x) or not x:
+        return "—"
+    t = pd.Timestamp(x)
+    return f"{t.day} {MESES[t.month - 1]} {t.year}"
+
+
+def fecha_hora(x):
+    """Fecha y hora de Colombia (UTC-5) a partir de una marca con zona."""
+    if not x:
+        return "—"
+    t = pd.Timestamp(x)
+    t = (t.tz_localize("UTC") if t.tzinfo is None else t).tz_convert("America/Bogota")
+    return f"{t.day} {MESES[t.month - 1]} {t.year}, {t:%H:%M}"
+
+
+
+
+def nivel(r):
+    if vacio(r):
+        return "—"
+    return "Alto" if r >= 0.5 else "Medio" if r >= 0.3 else "Bajo"
+
+
+# ---------------------------------------------------------------------- definiciones (una sola vez, en la ayuda)
+AYUDA_RIESGO = ("Probabilidad, estimada con lo que se sabía el día de la firma, de que el contrato termine con adición "
+                "en valor o prórroga. 40 % = de cada 100 contratos con ese riesgo, unos 40 se desvían. No cambia "
+                "después de la firma.")
+AYUDA_NIVEL = ("Alto: 50 % o más (es más probable que se desvíe a que no). Medio: 30 % a 50 % (por encima de lo "
+               "habitual). Bajo: menos de 30 % (lo habitual o menos). Lo habitual: {habitual} de los contratos de "
+               "2025–2026 ya terminados se desvió.")
+AYUDA_ESTADO = ("Lo que registra SECOP II después de la firma (se revisa dos veces al día). «Adición +X %»: cuánto "
+                "creció el valor frente al inicial. «Prórroga +X %»: días agregados frente al plazo pactado. «Supera "
+                "el tope legal»: la adición pasa del 50 % del valor inicial medido en salarios mínimos (Ley 80, art. 40).")
+AYUDA_MOTIVO = ("La característica del contrato que más sube su riesgo según el modelo (valores SHAP), escrita con una "
+                "plantilla fija y el dato real. No la redacta una IA.")
+AYUDA_VALOR_INICIAL = ("Precio base del proceso menos el descuento con que se adjudicó: lo que se firmó. SECOP II no "
+                       "publica el valor inicial aparte, porque el campo «valor del contrato» se actualiza con cada adición.")
+AYUDA_ALERTAS = ("Contratos todavía en ejecución, con riesgo alto (50 % o más) y que aún no tienen adición ni prórroga: "
+                 "donde una auditoría todavía llega a tiempo.")
+AYUDA_TOPE = ("Contratos cuya adición en valor pasa del 50 % del valor inicial medido en salarios mínimos (Ley 80 de "
+              "1993, art. 40). No se cuentan los de régimen especial (no se rigen por la Ley 80) ni las interventorías "
+              "(Ley 1474, art. 85 permite ajustar su valor si se prorrogan con el contrato vigilado). En obra a precios "
+              "unitarios puede tratarse de mayores cantidades de obra, que no cuentan (concepto C-017 de 2025): es un "
+              "exceso posible, para revisar.")
+
+
+
+
+# ---------------------------------------------------------------------- gráficos
+def grafico(fig, ancho=70, clave=None, seleccion=("points",), alto=None, al_elegir="rerun"):
+    """Dibuja un gráfico de Plotly. Con `clave`, el clic o la selección vuelve a la página (filtra tablas).
+    La rueda del ratón baja la página; no hace zoom."""
+    fig.update_layout(plot_bgcolor=SUPERFICIE, paper_bgcolor=SUPERFICIE)
+    if alto:
+        fig.update_layout(height=alto)
+    titulo = fig.layout.title.text
+    if titulo:   # páginas técnicas: título dentro del gráfico
+        fig.update_layout(title=dict(x=0, xanchor="left", font=dict(size=15, color=TINTA)),
+                          margin_t=max(fig.layout.margin.t or 0, 56))
+    if titulo and "<br>" not in titulo and len(titulo) > ancho:
+        lineas = textwrap.wrap(titulo, ancho)
+        arriba = fig.layout.margin.t if fig.layout.margin.t is not None else 60
+        fig.update_layout(title_text="<br>".join(lineas), margin_t=arriba + 20 * (len(lineas) - 1))
+    cfg = {"scrollZoom": False, "displaylogo": False, "displayModeBar": False}
+    if clave:
+        return st.plotly_chart(fig, use_container_width=True, theme=None, config=cfg, key=clave, on_select=al_elegir,
+                               selection_mode=seleccion)
+    st.plotly_chart(fig, use_container_width=True, theme=None, config=cfg)
+    return None
+
+
+def titulo(texto, ayuda=None, nivel_titulo=4):
+    """Título de un gráfico o bloque: corto y declarativo; la interpretación va en el ícono de ayuda."""
+    st.markdown(f"{'#' * nivel_titulo} {texto}", help=ayuda)
+
+
+def vista(clave, opciones):
+    """Vista alternativa de un gráfico: íconos discretos (p. ej. mapa / ranking). opciones = {nombre: ícono}."""
+    nombres = list(opciones)
+    v = st.segmented_control(f"Vista de {clave}", nombres, default=nombres[0], key=f"vista_{clave}",
+                             format_func=lambda n: opciones[n], label_visibility="collapsed",
+                             help="Los mismos datos en otra forma.")
+    return v or nombres[0]
+
+
+def como_se_calcula(texto):
+    """Ayuda de activación voluntaria (páginas técnicas): no ocupa pantalla hasta que se pide."""
+    with st.popover("Cómo se calcula", icon=":material/info:"):
+        st.markdown(texto)
+
+
+def dona(partes, titulo, centro, alto=300):
+    """Dona para una parte de un todo (2 a 4 partes). partes = [(nombre, cantidad, color, color_del_texto)]."""
+    partes = [x for x in partes if x[1] > 0]
+    fig = go.Figure(go.Pie(
+        labels=[x[0] for x in partes], values=[x[1] for x in partes], hole=0.62, sort=False, direction="clockwise",
+        marker=dict(colors=[x[2] for x in partes], line=dict(color="white", width=2)),
+        textinfo="percent", texttemplate="%{percent:.0%}", insidetextfont=dict(color=[x[3] for x in partes], size=13),
+        hovertemplate="%{label}: %{value:,.0f} contratos (%{percent:.0%})<extra></extra>"))
+    fig.update_layout(title=titulo, height=alto, margin=dict(t=56, b=10, l=10, r=10),
+                      legend=dict(orientation="v", y=0.5, x=1.02, yanchor="middle"),
+                      annotations=[dict(text=centro, showarrow=False, font=dict(size=15, color=TINTA))])
+    return fig
+
+
+def ponderado(d, v, w):
+    w_ = d[w].fillna(0)
+    return (d[v].fillna(0) * w_).sum() / w_.sum() if w_.sum() else None
+
+
+
+# ---------------------------------------------------------------------- gráficos reutilizados por la vista técnica
+def puntos_modelos(filas, clave_valor, titulo, tasa, eje="Desviados por cada 100 contratos revisados"):
+    """Comparación de métodos con el mismo esfuerzo: un punto por método, la tasa del azar como referencia."""
+    filas = sorted(filas, key=lambda r: r[clave_valor])
+    nombres = [NOMBRES_MODELO.get(r["modelo"], r["modelo"]) for r in filas]
+    vals = [r[clave_valor] for r in filas]
+    fig = go.Figure()
+    for n_, v in zip(nombres, vals):
+        fig.add_shape(type="line", x0=0, x1=v, y0=n_, y1=n_, line=dict(color=REJILLA, width=2))
+    fig.add_scatter(x=vals, y=nombres, mode="markers+text", text=[pct(v, 1) for v in vals], textposition="middle right",
+                    marker=dict(size=14, color=[COLOR_MODELO.get(r["modelo"], GRIS) for r in filas],
+                                line=dict(color="white", width=2)),
+                    hovertemplate="%{y}: %{x:.1%}<extra></extra>", showlegend=False)
+    fig.add_vline(x=tasa, line_dash="dot", line_color=GRIS_OSC, annotation_text=f"al azar: {pct(tasa, 1)}",
+                  annotation_position="top", annotation_font_color=TINTA_2)
+    fig.update_layout(title=titulo, height=110 + 48 * len(filas), xaxis=dict(range=[0, max(vals) * 1.22], tickformat=".0%",
+                                                                            title=eje), yaxis=dict(automargin=True))
+    return fig
+
+
+def pesas(etiquetas, antes, despues, nombre_antes, nombre_despues, titulo, color_antes=GRIS, color_despues=AZUL, n=None):
+    """Antes/después por categoría: dos puntos unidos por una línea."""
+    fig = go.Figure()
+    for e, a, b in zip(etiquetas, antes, despues):
+        fig.add_shape(type="line", x0=a, x1=b, y0=e, y1=e, line=dict(color=GRIS_CLARO, width=3))
+    extra = [] if n is None else [f"{num(x)} contratos" for x in n]
+    fig.add_scatter(x=antes, y=etiquetas, mode="markers", name=nombre_antes, marker=dict(color=color_antes, size=13),
+                    customdata=extra or None,
+                    hovertemplate="%{y}: %{x:.1%}" + ("<br>%{customdata}" if extra else "") + f"<extra>{nombre_antes}</extra>")
+    fig.add_scatter(x=despues, y=etiquetas, mode="markers+text", name=nombre_despues, marker=dict(color=color_despues, size=13),
+                    text=[pct(v) for v in despues], textposition="middle right",
+                    hovertemplate=f"%{{y}}: %{{x:.1%}}<extra>{nombre_despues}</extra>")
+    tope = max(max(antes), max(despues))
+    fig.update_layout(title=titulo, height=150 + 44 * len(etiquetas), xaxis=dict(tickformat=".0%", range=[0, min(1.12, tope * 1.2)]),
+                      yaxis=dict(automargin=True), legend=dict(y=-0.25))
+    return fig
+
+
+def frase_segmento(dimension, segmento):
+    """«Menos de $ 20 millones» -> «contratos de menos de $ 20 millones», para que el título se lea como frase."""
+    seg = segmento[0].lower() + segmento[1:]
+    if dimension == "Tamaño del contrato":
+        return "contratos sin precio base" if segmento == "Sin precio base" else f"contratos de {seg}"
+    if dimension == "Historial de la entidad":
+        return f"entidades {seg}" if seg.startswith("sin") else f"entidades con {seg}"
+    return seg
+
+
+def cuadricula(valor_izq, valor_der, nombre_izq, nombre_der, titulo):
+    """Dos cuadrículas de 100: cuántos de cada 100 revisados resultan desviados."""
+    fig = go.Figure()
+    for j, (v, nombre, color) in enumerate(((valor_izq, nombre_izq, GRIS), (valor_der, nombre_der, AZUL))):
+        k = int(round(100 * v))
+        xs = [j * 12 + (i % 10) for i in range(100)]
+        ys = [9 - (i // 10) for i in range(100)]
+        fig.add_scatter(x=xs, y=ys, mode="markers", showlegend=False,
+                        marker=dict(symbol="square", size=17, color=[color if i < k else VACIO for i in range(100)]),
+                        hovertemplate=f"{nombre}: {k} de cada 100 revisados se desviaron<extra></extra>")
+        fig.add_annotation(x=j * 12 + 4.5, y=11.1, text=f"<b>{k} de 100</b> · {nombre}", showarrow=False,
+                           font=dict(size=14, color=TINTA))
+    fig.update_layout(title=titulo, height=380, margin=dict(t=70, l=10, r=10, b=10),
+                      xaxis=dict(visible=False, range=[-1, 22]), yaxis=dict(visible=False, range=[-1, 12], scaleanchor="x"))
+    return fig
+
+
+
+def chip(texto, fondo=VACIO, color=TINTA, borde=None):
+    """Etiqueta de color en línea (HTML): nivel, estado, tipo."""
+    b = f"border:1px solid {borde};" if borde else ""
+    return (f'<span style="background:{fondo};color:{color};{b}padding:.12rem .55rem;border-radius:999px;'
+            f'font-size:.8rem;font-weight:600;white-space:nowrap;display:inline-block;margin:0 .25rem .25rem 0">{texto}</span>')
+
+
+def chip_nivel(r):
+    n = nivel(r)
+    return chip(f"Riesgo {n.lower()} · {pct_riesgo(r)}", NIVEL_COLOR.get(n, VACIO), NIVEL_TEXTO.get(n, TINTA))
+
+
+# ---------------------------------------------------------------------- tablas
+def que_paso(r):
+    """Estado hoy en pocas palabras (columna de las tablas)."""
+    if not r.get("ya_desviado"):
+        return "Sin adición ni prórroga"
+    partes = []
+    if (r.get("n_adiciones_valor") or 0) > 0:
+        partes.append("Adición" + ("" if vacio(r.get("pct_valor_adicionado")) else f" +{pct(r['pct_valor_adicionado'])}"))
+    if (r.get("dias_adicionados") or 0) > 0:
+        partes.append("Prórroga" + ("" if vacio(r.get("pct_plazo_adicionado")) else f" +{pct(r['pct_plazo_adicionado'])}"))
+    texto = " · ".join(partes) or "Desviado"
+    if r.get("excede_tope"):
+        texto = ("Posible exceso del tope · " if r.get("tipo_de_contrato") == "Obra" else "Supera el tope legal · ") + texto
+    return texto
+
+
+def preparar(df):
+    df = df.copy()
+    df["nivel"] = df["riesgo"].map(nivel)
+    df["que_paso"] = df.apply(lambda r: que_paso(r.to_dict()), axis=1)
+    df["riesgo_pct"] = 100 * pd.to_numeric(df["riesgo"], errors="coerce").clip(0.01, 0.99)  # ver pct_riesgo
+    for c in ("fecha_de_firma", "llegada", "fecha_desviacion", "fin_pactado", "primera_adicion_valor"):
+        if c in df:
+            df[c] = pd.to_datetime(df[c], errors="coerce", utc=True, format="ISO8601").dt.tz_convert(None)
+    for c in ("valor_inicial", "valor_actual"):
+        if c in df:
+            df[c + "_m"] = pd.to_numeric(df[c], errors="coerce") / 1e6
+    return df
+
+
+def config_columnas():
+    return {
+        "riesgo_pct": st.column_config.ProgressColumn("Riesgo al firmar", format="%.0f %%", min_value=0, max_value=100,
+                                                      help=AYUDA_RIESGO, width="small"),
+        "nivel": st.column_config.TextColumn("Nivel", help=AYUDA_NIVEL.format(habitual=pct(tasa_habitual())), width="small"),
+        "nombre_entidad": st.column_config.TextColumn("Entidad", width="medium", help="Entidad pública que firmó."),
+        "tipo_de_contrato": st.column_config.TextColumn("Tipo", help="Tipo de contrato según SECOP II."),
+        "valor_inicial_m": st.column_config.NumberColumn("Valor inicial (M$)", format="%.0f", help=AYUDA_VALOR_INICIAL),
+        "valor_actual_m": st.column_config.NumberColumn("Valor hoy (M$)", format="%.0f",
+                                                        help="Valor del contrato hoy en SECOP II (incluye las adiciones)."),
+        "que_paso": st.column_config.TextColumn("Qué ha pasado", width="medium", help=AYUDA_ESTADO),
+        "departamento": st.column_config.TextColumn("Departamento", help="Departamento de la entidad según SECOP II."),
+        "modalidad_de_contratacion": st.column_config.TextColumn("Modalidad", help="Cómo se escogió al contratista."),
+        "fecha_de_firma": st.column_config.DateColumn("Firma", format="DD/MM/YYYY", help="Fecha de firma del contrato."),
+        "llegada": st.column_config.DateColumn("Llegó", format="DD/MM/YYYY",
+                                               help="Día en que el sistema lo encontró publicado en SECOP II. Si es "
+                                                    "muy posterior a la firma, la entidad lo publicó tarde."),
+        "duracion_pactada_dias": st.column_config.NumberColumn("Plazo (días)", format="%d", help="Plazo pactado al firmar."),
+        "motivo_1": st.column_config.TextColumn("Motivo principal", width="large", help=AYUDA_MOTIVO),
+        "id_contrato": st.column_config.TextColumn("ID en SECOP II", help="Identificador del contrato (CO1.PCCNTR…)."),
+        "anio_firma": st.column_config.NumberColumn("Año", format="%d", help="Año de firma."),
+    }
+
+
+def _estilo_tabla(df):
+    """Etiquetas de color: nivel con la rampa de riesgo y «qué ha pasado» en rojo si pasa el tope legal."""
+    def color_nivel(v):
+        return (f"background-color: {NIVEL_COLOR[v]}; color: {NIVEL_TEXTO[v]}; font-weight: 600"
+                if v in NIVEL_COLOR else "")
+
+    def color_estado(v):
+        if not isinstance(v, str):
+            return ""
+        if "tope" in v:
+            return f"color: {ROJO}; font-weight: 600"
+        return f"color: {TINTA}" if v != "Sin adición ni prórroga" else f"color: {TENUE}"
+    s = df.style
+    if "nivel" in df:
+        s = s.map(color_nivel, subset=["nivel"])
+    if "que_paso" in df:
+        s = s.map(color_estado, subset=["que_paso"])
+    return s
+
+
+CORTAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_inicial_m", "que_paso"]
+TODAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_inicial_m", "valor_actual_m", "que_paso",
+         "departamento", "modalidad_de_contratacion", "fecha_de_firma", "llegada", "duracion_pactada_dias", "motivo_1",
+         "id_contrato"]
+
+
+def tabla_contratos(df, clave, cortas=CORTAS, todas=TODAS, archivo="senal_temprana.csv", alto=None):
+    """Tabla con las columnas que deciden y etiquetas de color. «Todas las columnas» muestra el resto y permite
+    descargar. Al seleccionar una fila abre el expediente de ese contrato."""
+    todo = st.session_state.get(f"todo_{clave}", False)
+    cols = [c for c in (todas if todo else cortas) if c in df]
+    vista_ = df[cols].reset_index(drop=True)
+    ev = st.dataframe(_estilo_tabla(vista_), column_config=config_columnas(), hide_index=True,
+                      width="stretch", on_select="rerun", selection_mode="single-row", key=f"tabla_{clave}",
+                      height=alto or min(38 + 35 * max(len(df), 1), 420))
+    a, b = st.columns([1, 1])
+    a.toggle("Más columnas", key=f"todo_{clave}", help="Muestra todas las columnas y permite descargar la tabla.")
+    if todo:
+        b.download_button("Descargar CSV", df[cols].to_csv(index=False).encode("utf-8"), archivo, key=f"csv_{clave}",
+                          icon=":material/download:")
+    filas = ev["selection"]["rows"]
+    if filas:
+        abrir_expediente(df.iloc[filas[0]]["id_contrato"])
+
+
+# ---------------------------------------------------------------------- navegación entre páginas
+PAGINAS = {}          # las llena app.py: nombre -> st.Page
+
+
+def abrir_expediente(id_contrato):
+    st.session_state["expediente_id"] = id_contrato
+    st.switch_page(PAGINAS["expediente"])
+
+
+# ---------------------------------------------------------------------- filtros compartidos entre páginas
+# Streamlit borra el estado de un control cuando se cambia de página; se guarda aparte para que la jurisdicción y
+# los filtros sigan puestos al pasar de una página a otra.
+def filtro(control, etiqueta, clave, opciones=None, defecto=None, contenedor=st, despues=None, **kw):
+    guardado = st.session_state.get(f"f_{clave}", defecto)
+
+    def guardar():
+        st.session_state[f"f_{clave}"] = st.session_state[f"w_{clave}"]
+        if despues:
+            despues()
+    puestos = st.session_state.setdefault("_puestos", set())
+    if opciones is not None and clave not in puestos:   # recién fijado por un clic (poner): no se repite el valor
+        if control in ("selectbox", "radio"):
+            kw["index"] = opciones.index(guardado) if guardado in opciones else 0
+        elif control in ("pills", "segmented_control", "multiselect"):
+            kw["default"] = guardado
+        elif control == "select_slider":
+            kw["value"] = guardado
+    puestos.discard(clave)
+    return getattr(contenedor, control)(etiqueta, opciones, key=f"w_{clave}", on_change=guardar, **kw) \
+        if opciones is not None else getattr(contenedor, control)(etiqueta, key=f"w_{clave}", on_change=guardar, **kw)
+
+
+@st.cache_data
+def geojson_departamentos():
+    """Límites departamentales (DANE). Fuente y tratamiento en el propio archivo (campo "fuente")."""
+    return json.loads((DATOS / "colombia_departamentos.geojson").read_text(encoding="utf-8"))
+
+
+@st.cache_data
+def region_de():
+    return {ft["id"]: ft["properties"]["region"] for ft in geojson_departamentos()["features"]}
+
+
+def poner(clave, valor):
+    """Cambia un filtro desde un clic (mapa, gráfico, migas de pan). Solo dentro de una función de respuesta
+    (on_click / on_select), que corre antes de dibujar los controles."""
+    st.session_state[f"f_{clave}"] = valor
+    st.session_state[f"w_{clave}"] = valor
+    st.session_state.setdefault("_puestos", set()).add(clave)
+
+
+def _cambio_region():
+    """Al cambiar de región, el departamento y la entidad elegidos dejan de valer."""
+    poner("departamento", "Todos")
+    st.session_state.pop("f_entidad", None)
+
+
+REGIONES = ["Andina", "Caribe", "Pacífica", "Orinoquía", "Amazonía", "Insular"]
+
+
+def jurisdiccion(contenedor=st, con_departamento=True, contenedor_dep=None):
+    """Región natural y departamento (la jurisdicción de quien consulta). Devuelve (región, departamento, lista de
+    departamentos para la API separada por «|» o None)."""
+    deps_todos = sorted(region_de())
+    reg = filtro("selectbox", "Región", "region", ["Todas"] + REGIONES, "Todas", contenedor, despues=_cambio_region)
+    deps = deps_todos if reg == "Todas" else [d for d in deps_todos if region_de()[d] == reg]
+    dep = "Todos"
+    if con_departamento:
+        dep = filtro("selectbox", "Departamento", "departamento", ["Todos"] + deps, "Todos", contenedor_dep or contenedor,
+                     despues=lambda: st.session_state.pop("f_entidad", None))
+    if dep != "Todos":
+        return reg, dep, dep
+    return reg, dep, None if reg == "Todas" else "|".join(deps)

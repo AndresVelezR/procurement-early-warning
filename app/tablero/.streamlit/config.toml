@@ -1,0 +1,24 @@
+# Tema institucional de Señal Temprana. Colores validados (contraste y daltonismo) con los de base.py.
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#123b5a"
+backgroundColor = "#f6f7f8"
+secondaryBackgroundColor = "#eceef0"
+textColor = "#14202b"
+borderColor = "#dde1e5"
+showWidgetBorder = true
+baseRadius = "0.5rem"
+font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+dataframeHeaderBackgroundColor = "#eef1f4"
+chartCategoricalColors = ["#2a78d6", "#52514e", "#9a9890", "#e0703c"]
