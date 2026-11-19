@@ -27,6 +27,36 @@ irregularidad**: muchas adiciones y prórrogas son legales.
 | Salida | Probabilidad de desviación (calibrada), percentil dentro de su año y los 3 motivos principales (SHAP) |
 | Esquema de evaluación | Temporal: entrena 2021-2022, elige con 2023, prueba una sola vez en 2024; segunda prueba en 2025-2026 |
 
+## Por qué el alcance empieza en 2021 y la prueba termina en 2024
+
+La propuesta fijó 2021–2024 sin escribir la razón. Esta sección la deja registrada con la evidencia disponible.
+
+| Año de firma | Contratos en SECOP II (todos los tipos) |
+|---|---|
+| 2018 | 142.586 |
+| 2019 | 142.090 |
+| 2020 | 356.623 |
+| **2021** | **560.441** |
+| 2022 | 707.734 |
+| 2023 | 835.394 |
+| 2024 | 881.921 |
+
+*Conteo de la exploración inicial (13-nov-2026) sobre el dataset de Contratos (`jbjy-vk9h`).*
+
+1. **Desde 2021 SECOP II es la fuente de casi todas las entidades.** El uso de SECOP II se volvió obligatorio por
+   etapas: la Circular Externa 1 de 2019 de Colombia Compra Eficiente lo exigió desde el 1-ene-2020 a las entidades
+   de su anexo, esa obligación de 2020 se modificó después, y la Circular Externa 1 de 2021 la renovó para 2021
+   (con la suspensión de procesos nuevos en SECOP I para esas entidades). Antes, muchas entidades publicaban en
+   SECOP I, que es otra fuente. El salto de 142 mil a 560 mil contratos entre 2019 y 2021 es esa transición.
+   Entrenar con los años previos mezclaría un universo de entidades distinto al que el modelo puntúa hoy.
+2. **2020 es un año de transición y atípico.** Combina la entrada parcial a SECOP II con la contratación de urgencia
+   de la pandemia. *Hipótesis:* su efecto en la etiqueta no se midió.
+3. **La prueba termina en 2024 porque la etiqueta necesita tiempo.** Un contrato solo se puede evaluar cuando pasó
+   su fin pactado más 90 días. Los firmados en 2025–2026 se usan como monitoreo a medida que maduran.
+
+Los años anteriores a 2021 no se descartan: el historial de entidades y proveedores usa todos los contratos desde
+2015 (la ingesta arranca en 2014 por margen). Solo dejan de ser filas de entrenamiento.
+
 ## Supuestos (y cómo se vigilan)
 
 1. **Lo registrado es lo ocurrido.** La etiqueta mide desviaciones registradas en SECOP II. Una entidad que no
