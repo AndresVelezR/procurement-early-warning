@@ -17,8 +17,9 @@ textColor = "#14202b"
 borderColor = "#dde1e5"
 showWidgetBorder = true
 baseRadius = "0.5rem"
-font = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-headingFont = "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-codeFont = "IBM Plex Mono:https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap"
+# Fuente incluida en Streamlit: la tabla (canvas) se pinta antes de que llegue una fuente externa y cae a serif.
+font = "sans-serif"
+headingFont = "sans-serif"
+codeFont = "monospace"
 dataframeHeaderBackgroundColor = "#eef1f4"
 chartCategoricalColors = ["#2a78d6", "#52514e", "#9a9890", "#e0703c"]

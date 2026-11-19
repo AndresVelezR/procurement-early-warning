@@ -410,7 +410,14 @@ TODAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_ini
 def tabla_contratos(df, clave, cortas=CORTAS, alto=None, **_):
     """Tabla corta con etiquetas de color. Al seleccionar una fila abre el expediente de ese contrato."""
     cols = [c for c in cortas if c in df]
-    ev = st.dataframe(_estilo_tabla(df[cols].reset_index(drop=True)), column_config=config_columnas(), hide_index=True,
+    vista, config = df[cols].reset_index(drop=True), config_columnas()
+    for c in ("valor_inicial_m", "valor_actual_m"):
+        # Streamlit pinta «None» en las celdas numéricas vacías (valor no comparable): se pasa a texto con «—» y punto
+        # de miles. Son listas cortas, ordenar por valor no hace falta.
+        if c in vista:
+            vista[c] = vista[c].map(lambda v: "—" if pd.isna(v) else f"{v:,.0f}".replace(",", "."))
+            config[c] = st.column_config.TextColumn(config[c]["label"], help=config[c]["help"])
+    ev = st.dataframe(_estilo_tabla(vista), column_config=config, hide_index=True,
                       width="stretch", on_select="rerun", selection_mode="single-row", key=f"tabla_{clave}",
                       height=alto or min(38 + 35 * max(len(df), 1), 420))
     filas = ev["selection"]["rows"]
