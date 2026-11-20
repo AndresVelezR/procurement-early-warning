@@ -86,6 +86,27 @@ def bandeja():
             f"{d['resumen']['publicados_tarde'] or 0:,} publicados tarde, {d['resumen']['ya_desviados'] or 0:,} ya desviados")
 
 
+def definiciones():
+    """Una sola definición de alerta abierta y totales que no dependen del límite de filas."""
+    t = get(f"{API}/territorio")
+    abiertas = sum(x["alertas_vigentes"] for x in t)
+    lista = get(f"{API}/ranking?estado=abierto&limite=5000")
+    assert all(x["riesgo"] >= 0.5 and not x["ya_desviado"] for x in lista), "estado=abierto deja pasar riesgo < 50 %"
+    assert len(lista) == min(abiertas, 5000), f"indicador {abiertas} y lista {len(lista)} no cuadran"
+    b = get(f"{API}/bandeja?dias=90&limite=5")
+    assert b["resumen"]["firmados"] >= len(b["contratos"]), "el resumen debe contar todos, no solo las filas devueltas"
+    return f"{abiertas:,} alertas abiertas en indicador y lista; 90 días: {b['resumen']['firmados']:,} en el resumen"
+
+
+def proveedor():
+    c = get(f"{API}/ranking?anio=2024&limite=1")[0]
+    d = get(f"{API}/contratos/{c['id_contrato']}")["contrato"]
+    p = get(f"{API}/proveedores/{d['documento_proveedor']}?antes_de={str(d['fecha_de_firma'])[:10]}")
+    r = p["resumen"]
+    assert r["contratos"] >= 1 and r["previos"] <= r["contratos"] and r["previos_desviados_conocidos"] <= r["previos"]
+    return f"contratista con {r['contratos']} contratos; {r['previos']} anteriores a la firma consultada"
+
+
 def seguimiento():
     d = get(f"{API}/seguimiento")
     f = get(f"{API}/frescura")
@@ -234,6 +255,8 @@ prueba("Ranking ordenado de mayor a menor riesgo", ranking)
 prueba("Ficha de contrato con explicación", ficha)
 prueba("Contrato inexistente", no_existe)
 prueba("Bandeja de los últimos 7 días (y filtro de alertas)", bandeja)
+prueba("Una sola definición de alerta abierta y totales completos", definiciones)
+prueba("Perfil del contratista (seudonimizado)", proveedor)
 prueba("Seguimiento diario de desviaciones", seguimiento)
 prueba("Modelo operativo validado en 2025-2026", operativo)
 prueba("Frescura de los datos", frescura)
