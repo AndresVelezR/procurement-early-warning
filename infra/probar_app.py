@@ -193,7 +193,17 @@ def entidades():
     assert all(0 <= x["contratos_top10"] <= x["contratos"] for x in e), "columna «en el 10 % más riesgoso»"
     r = get(f"{API}/ranking?nit={e[0]['nit_entidad']}&anio=2025&limite=5")
     assert r and all(x["nit_entidad"] == e[0]["nit_entidad"] for x in r)
-    return f"{len(e)} entidades de 2025 ordenadas por alertas abiertas; detalle por NIT con {len(r)} contratos"
+    # Ficha: el estado de sus contratos son cuatro categorías excluyentes que suman el total (circular válido) y la
+    # evolución por año cuadra con los totales de la tabla.
+    q = "desde=2025-01-01&hasta=2025-12-31"
+    f = get(f"{API}/entidades/{e[0]['nit_entidad']}/perfil?{q}")
+    st_ = f["estado"]
+    partes = (st_["terminados_desviados"] + st_["terminados_sin_desviacion"] + st_["en_ejecucion_desviados"]
+              + st_["en_ejecucion_sin_desviacion"])
+    assert partes == st_["total"] == e[0]["contratos"], f"estado {partes} / {st_['total']} / tabla {e[0]['contratos']}"
+    assert sum(a["terminados"] for a in f["por_anio"]) == e[0]["terminados"], "por año no cuadra con la tabla"
+    return (f"{len(e)} entidades de 2025 ordenadas por alertas abiertas; detalle por NIT con {len(r)} contratos; "
+            f"ficha: {st_['total']} contratos en 4 estados que suman el total")
 
 
 def diagnostico():
@@ -281,7 +291,7 @@ prueba("Exploración ¿qué pesa en la alerta?", simulador)
 prueba("Puntuar un contrato nuevo (POST /puntuar)", puntuar)
 prueba("Mapa: nombres de departamentos compatibles", territorio)
 prueba("Tope legal de adición en salarios mínimos (Ley 80, art. 40)", tope_legal)
-prueba("Entidades con filtros y detalle por NIT", entidades)
+prueba("Entidades con filtros, detalle por NIT y ficha (estado y años)", entidades)
 prueba("Diagnóstico: curvas de aprendizaje y validación, errores por segmento", diagnostico)
 prueba("Costo-beneficio LightGBM vs regresión logística", costo_beneficio)
 prueba("Búsqueda sistemática de hiperparámetros (3 familias)", busqueda)
