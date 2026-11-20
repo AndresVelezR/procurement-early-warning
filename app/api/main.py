@@ -333,6 +333,46 @@ def contratos_de_entidad(nit: str, limite: int = Query(400, le=2000), tipo: Opti
     return {"total": total["n"], "vigentes": total["vigentes"], "contratos": filas}
 
 
+# Estado de cada contrato HOY, en cuatro categorías EXCLUYENTES que suman el total (válido para un circular):
+# terminado (censurado = 0) se separa por su etiqueta y; en ejecución (censurado = 1), por si ya se desvió.
+ESTADO_SQL = """count(*) FILTER (WHERE censurado = 0 AND y = 1) AS terminados_desviados,
+                count(*) FILTER (WHERE censurado = 0 AND coalesce(y, 0) = 0) AS terminados_sin_desviacion,
+                count(*) FILTER (WHERE censurado = 1 AND ya_desviado) AS en_ejecucion_desviados,
+                count(*) FILTER (WHERE censurado = 1 AND NOT ya_desviado) AS en_ejecucion_sin_desviacion,
+                count(*) AS total"""
+
+
+def _perfil_anual(where_actor, where_ref, p):
+    """Por año de firma: contratos y terminados del actor, su tasa observada, la que tendría si cada contrato terminado
+    se desviara como el país en su tipo (esperada por tipo) y la tasa del país ese año (mismos filtros)."""
+    return consulta(f"""
+        WITH tasas AS (SELECT tipo_de_contrato, avg(y) AS tasa_tipo FROM v_contratos
+                       WHERE {where_ref} AND censurado = 0 GROUP BY 1),
+             pais AS (SELECT anio_firma, avg(y) AS tasa_pais, count(*) AS terminados_pais FROM v_contratos
+                      WHERE {where_ref} AND censurado = 0 GROUP BY 1)
+        SELECT c.anio_firma, count(*) AS contratos, count(*) FILTER (WHERE censurado = 0) AS terminados,
+               count(*) FILTER (WHERE censurado = 0 AND y = 1) AS desviados,
+               sum(t.tasa_tipo) FILTER (WHERE censurado = 0) AS esperados_por_tipo,
+               max(pa.tasa_pais) AS tasa_pais, max(pa.terminados_pais) AS terminados_pais
+        FROM v_contratos c LEFT JOIN tasas t USING (tipo_de_contrato) LEFT JOIN pais pa USING (anio_firma)
+        WHERE {where_actor} GROUP BY 1 ORDER BY 1""", **p)
+
+
+@app.get("/entidades/{nit}/perfil")
+def perfil_entidad(nit: str, tipo: Optional[str] = None, modalidad: Optional[str] = None, desde: Optional[str] = None,
+                   hasta: Optional[str] = None):
+    """Ficha de la entidad con los mismos filtros de Territorios: estado de sus contratos hoy (cuatro categorías
+    excluyentes) y su evolución por año frente a lo esperable por tipo y al país."""
+    ref, p = _filtros_sql(None, tipo, None, False)
+    ref, p = _extra(ref, p, modalidad, desde, hasta)
+    actor = ref + " AND nit_entidad = :n"
+    p["n"] = nit
+    estado = uno(f"SELECT {ESTADO_SQL} FROM v_contratos WHERE {actor}", **p)
+    if not estado or not estado["total"]:
+        raise HTTPException(404, "Entidad sin contratos con estos filtros")
+    return {"estado": estado, "por_anio": _perfil_anual(actor, ref, p)}
+
+
 @app.get("/proveedores/{seudonimo}")
 def proveedor(seudonimo: str, antes_de: Optional[str] = None):
     """Perfil de un contratista por su identificador seudonimizado (el documento real nunca está en la base).
@@ -353,11 +393,11 @@ def proveedor(seudonimo: str, antes_de: Optional[str] = None):
                       {base}""", s=seudonimo, f=antes_de or "2100-01-01")
     if not resumen or not resumen["contratos"]:
         raise HTTPException(404, "Contratista sin contratos en la base")
-    anual = consulta(f"""SELECT anio_firma, count(*) AS contratos, count(*) FILTER (WHERE censurado = 0) AS terminados,
-                                count(*) FILTER (WHERE censurado = 0 AND y = 1) AS desviados
-                         {base} GROUP BY 1 ORDER BY 1""", s=seudonimo)
+    anual = _perfil_anual("documento_proveedor = :s", "1=1", {"s": seudonimo})
+    estado = uno(f"SELECT {ESTADO_SQL} {base}", s=seudonimo)
+    resumen["esperados_por_tipo"] = sum(a["esperados_por_tipo"] or 0 for a in anual)
     contratos = consulta(f"SELECT {COLS_LISTA} {base} ORDER BY fecha_de_firma DESC LIMIT 300", s=seudonimo)
-    return {"resumen": resumen, "por_anio": anual, "contratos": contratos}
+    return {"resumen": resumen, "estado": estado, "por_anio": anual, "contratos": contratos}
 
 
 @app.get("/serie")
