@@ -1261,7 +1261,8 @@ def _al_firmar(idc, c, variables, contrib, riesgo, vivo, efectos=None):
     habitual = tasa_habitual()
     titulo("Historial a la fecha de firma",
            "Parte de los contratos anteriores a esta firma que terminó con adición o prórroga, para la entidad y para el "
-           f"contratista (suavizada: con pocos contratos se acerca a lo habitual, {pct(habitual)}).")
+           f"contratista, frente a lo habitual ({pct(habitual)} de los contratos terminados se desvía). Con pocos "
+           "contratos previos el dato se modera para no exagerar a partir de dos o tres casos.")
     h = st.columns(2)
     for col, pref, nombre in ((h[0], "ent", "Entidad"), (h[1], "prov", "Contratista")):
         tasa = variables.get(f"{pref}_tasa_hist")
@@ -1269,8 +1270,8 @@ def _al_firmar(idc, c, variables, contrib, riesgo, vivo, efectos=None):
         sin = not n_prev or vacio(tasa)
         tarjeta(nombre, "Sin historial" if sin else pct(tasa),
                 None if sin else f"de sus {num(n_prev)} contratos previos se desvió · lo habitual es {pct(habitual)}",
-                "Dato de entrada del modelo, conocido el día de la firma (suavizado: con pocos contratos se acerca a lo "
-                "habitual).", col)
+                "Dato de entrada del modelo, conocido el día de la firma (moderado cuando hay pocos contratos previos).",
+                col)
     b = st.columns(2)
     if c.get("nit_entidad"):
         if b[0].button("Ver la entidad", icon=":material/account_balance:", key=f"ent_{idc}", width="stretch"):

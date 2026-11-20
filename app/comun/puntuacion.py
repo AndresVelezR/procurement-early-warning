@@ -1,9 +1,26 @@
 """Puntuación compartida por la API (consulta en vivo, simulador) y el actualizador diario."""
+import json
+import os
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
 from .caracteristicas import VARIABLES, a_matriz, agregar_tasas_historicas
 from .explicaciones import motivos
+
+
+@lru_cache(maxsize=1)
+def tasa_habitual() -> float | None:
+    """«Lo habitual»: tasa de desviación de los terminados de 2025-2026 (validación del modelo en uso, metricas.json).
+    Es la misma cifra que el tablero llama «lo habitual» (tablero/base.tasa_habitual)."""
+    try:
+        m = json.loads((Path(os.environ.get("DIR_MODELOS", "/modelos")) / "metricas.json").read_text())
+        tabla = m["operativo"]["validacion"]["tabla"]
+        return float(next(r["tasa_base"] for r in tabla if r["modelo"] == "LightGBM operativo (2021-2023)"))
+    except (OSError, KeyError, StopIteration, ValueError):
+        return None
 
 
 def efectos_en_probabilidad(crudo: float, contribuciones: dict, calibrador) -> dict:
@@ -40,8 +57,8 @@ def puntuar(filas: list[dict], paquete: dict) -> list[dict]:
         fila = {k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in fila.items()}
         salida.append({
             "riesgo": float(riesgo[i]), "puntaje_crudo": float(crudo[i]),
-            "motivos_sube": motivos(contrib[i], VARIABLES, fila, paquete["p0"], 3, 1),
-            "motivos_baja": motivos(contrib[i], VARIABLES, fila, paquete["p0"], 2, -1),
+            "motivos_sube": motivos(contrib[i], VARIABLES, fila, paquete["p0"], 3, 1, tasa_habitual()),
+            "motivos_baja": motivos(contrib[i], VARIABLES, fila, paquete["p0"], 2, -1, tasa_habitual()),
             "contribuciones": dict(zip(VARIABLES, map(float, contrib[i]))),
             "efectos": efectos_en_probabilidad(crudo[i], dict(zip(VARIABLES, map(float, contrib[i]))),
                                                paquete["calibrador"]),

@@ -381,7 +381,10 @@ punt["percentil_en_anio"] = punt.groupby("anio_firma")["puntaje_crudo"].rank(pct
 filas_txt = todo.reindex(columns=list(dict.fromkeys(VARIABLES + ["prov_contratos_previos", "prov_desviaciones_previas",
                                              "ent_contratos_previos", "ent_desviaciones_previas"]))).astype(object)
 filas_txt = filas_txt.where(filas_txt.notna(), None).to_dict("records")
-motivos = [explicar(sv_todo[i], VARIABLES, filas_txt[i], p0_op, 3) for i in range(len(punt))]
+# «Lo habitual» en los textos = tasa de la validación del modelo en uso (2025-2026), la misma que muestra el tablero.
+habitual_txt = next((r["tasa_base"] for r in (operativo.get("validacion") or {}).get("tabla", [])
+                     if r["modelo"] == "LightGBM operativo (2021-2023)"), None)
+motivos = [explicar(sv_todo[i], VARIABLES, filas_txt[i], p0_op, 3, habitual=habitual_txt) for i in range(len(punt))]
 for j in range(3):
     punt[f"motivo_{j+1}"] = [m[j] if len(m) > j else None for m in motivos]
 variables_df = todo[["id_contrato"] + VARIABLES + ["prov_desviaciones_previas", "ent_desviaciones_previas"]].copy()

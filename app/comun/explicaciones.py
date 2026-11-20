@@ -28,7 +28,10 @@ def _num(x, dec=0):
     return f"{x:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def frase(var: str, fila: dict, p0: float) -> str:
+def frase(var: str, fila: dict, p0: float, habitual: float | None = None) -> str:
+    """habitual = la única referencia que ve el auditor («lo habitual»: tasa de desviación de los contratos terminados
+    de 2025-2026, la validación del modelo en uso). p0 (tasa de los años de entrenamiento) es interna del modelo: con
+    ella se suavizan las tasas históricas, pero no se muestra como «promedio» para no dar dos referencias distintas."""
     v = fila.get(var)
     nulo = v is None or (isinstance(v, float) and math.isnan(v))
     if var in ("ent_tasa_hist", "prov_tasa_hist"):
@@ -36,9 +39,10 @@ def frase(var: str, fila: dict, p0: float) -> str:
         pre = var[:3] if var.startswith("ent") else "prov"
         n, d = fila.get(f"{pre}_contratos_previos") or 0, fila.get(f"{pre}_desviaciones_previas") or 0
         if not n:
-            return f"{quien} no tiene contratos previos registrados (se asume la tasa general de {_pct(p0)})."
+            return f"{quien} no tiene contratos previos registrados: no hay historial con qué compararla."
+        ref = f"; lo habitual es {_pct(habitual)}" if habitual is not None else ""
         return (f"{quien} registró adición o prórroga en {int(d)} de sus {int(n)} contratos previos "
-                f"({_pct(d / n)}; promedio general {_pct(p0)}).")
+                f"({_pct(d / n)}{ref}).")
     if var in ("ent_contratos_previos", "prov_contratos_previos"):
         quien = "La entidad" if var.startswith("ent") else "El proveedor"
         return f"{quien} tiene {int(v or 0)} contratos previos de estos tipos."
@@ -84,7 +88,8 @@ def frase(var: str, fila: dict, p0: float) -> str:
     return f"{var.replace('_', ' ').capitalize()}: {v:g}." if isinstance(v, (int, float)) else f"{var}: {v}."
 
 
-def motivos(shap_fila, columnas: list, fila: dict, p0: float, k: int = 3, signo: int = 1) -> list:
+def motivos(shap_fila, columnas: list, fila: dict, p0: float, k: int = 3, signo: int = 1,
+            habitual: float | None = None) -> list:
     """Las k variables que más suben (signo=1) o bajan (signo=-1) el riesgo, en lenguaje claro."""
     orden = sorted(range(len(columnas)), key=lambda i: -signo * shap_fila[i])
-    return [frase(columnas[i], fila, p0) for i in orden[:k] if signo * shap_fila[i] > 0]
+    return [frase(columnas[i], fila, p0, habitual) for i in orden[:k] if signo * shap_fila[i] > 0]
