@@ -109,8 +109,14 @@ def bandeja_niveles():
     esperadas, azar = sum(x["riesgo"] for x in filas[:10]), min(10, len(filas)) * r["riesgo_medio"]
     assert esperadas >= azar - 1e-9, "la lista ordenada no puede esperar menos que el azar"
     assert get(f"{API}/frescura").get("corte_calculado"), "falta la fecha de cálculo del corte"
+    # Valor hoy (SECOP II tal cual) para casi todos; un valor adjudicado 0 («sin adjudicación») no deja el valor al
+    # firmar vacío: se usa el precio base y se marca la fuente.
+    con_hoy = sum(1 for x in filas if x.get("valor_actual"))
+    assert con_hoy >= 0.97 * len(filas), f"solo {con_hoy} de {len(filas)} elegibles tienen valor hoy"
+    assert all(x.get("valor_inicial_fuente") in ("adjudicacion", "precio_base", None) for x in filas)
     return f"{r['firmados']:,} elegibles = {r['riesgo_alto']} alto + {r['riesgo_medio_n']} medio + " \
-           f"{r['riesgo_bajo_n']} bajo; 10 cupos esperan {esperadas:.1f} frente a {azar:.1f} al azar"
+           f"{r['riesgo_bajo_n']} bajo; 10 cupos esperan {esperadas:.1f} frente a {azar:.1f} al azar; " \
+           f"valor hoy en {con_hoy:,}".replace(",", ".")
 
 
 def proveedor():
@@ -281,7 +287,7 @@ prueba("Ficha de contrato con explicación", ficha)
 prueba("Contrato inexistente", no_existe)
 prueba("Bandeja de los últimos 7 días (y filtro de alertas)", bandeja)
 prueba("Una sola definición de alerta abierta y totales completos", definiciones)
-prueba("Bandeja: niveles que suman el total, esperadas frente al azar", bandeja_niveles)
+prueba("Bandeja: niveles que suman el total, esperadas frente al azar y valor hoy", bandeja_niveles)
 prueba("Perfil del contratista (seudonimizado)", proveedor)
 prueba("Seguimiento diario de desviaciones", seguimiento)
 prueba("Modelo operativo validado en 2025-2026", operativo)
