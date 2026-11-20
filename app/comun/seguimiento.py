@@ -31,6 +31,10 @@ ESQUEMA = [
         id_contrato text PRIMARY KEY, n_adiciones_valor int, primera_adicion_valor timestamp,
         dias_adicionados double precision, fecha_fin_publicada timestamp, valor_actual double precision,
         fecha_detectada date, t_spark timestamp, t_viva timestamp, actualizado timestamptz DEFAULT now())""",
+    # Valor del contrato que publica SECOP II hoy, para TODOS los contratos del alcance (no solo los desviados): es
+    # lo que el tablero muestra como «valor hoy». Solo se muestra; el modelo no lo usa (cambia con las adiciones).
+    """CREATE TABLE IF NOT EXISTS valores_contrato (
+        id_contrato text PRIMARY KEY, valor_secop double precision, actualizado timestamptz DEFAULT now())""",
     """CREATE TABLE IF NOT EXISTS actualizaciones (
         ejecutada timestamptz DEFAULT now(), tipo text, desde date, contratos_nuevos int, detalle jsonb)""",
     # Vistas que usan la API y el tablero: el contrato, su riesgo AL FIRMAR y su estado HOY. Se recrean siempre
@@ -42,23 +46,32 @@ ESQUEMA = [
               coalesce(o.n_adiciones_valor, 0) AS n_adiciones_valor, coalesce(o.dias_adicionados, 0) AS dias_adicionados,
               CASE WHEN o.dias_adicionados > 0 AND c.duracion_pactada_dias > 0
                    THEN o.dias_adicionados / c.duracion_pactada_dias END AS pct_plazo_adicionado,
-              -- valor inicial = precio base menos el descuento de adjudicación (nullif: descuento del 100 % -> sin dato)
-              CASE WHEN o.n_adiciones_valor > 0
-                        AND o.valor_actual / nullif(c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)), 0) - 1 BETWEEN 0 AND 5
-                   THEN o.valor_actual / nullif(c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)), 0) - 1 END
-                AS pct_valor_adicionado,
-              CASE WHEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0
-                   THEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) END AS valor_inicial,
-              o.valor_actual, o.primera_adicion_valor,
+              CASE WHEN o.n_adiciones_valor > 0 AND o.valor_actual / nullif(vi.valor_inicial, 0) - 1 BETWEEN 0 AND 5
+                   THEN o.valor_actual / vi.valor_inicial - 1 END AS pct_valor_adicionado,
+              vi.valor_inicial, vi.valor_inicial_fuente,
+              coalesce(o.valor_actual, vc.valor_secop) AS valor_actual, o.primera_adicion_valor,
               coalesce(c.modalidad_de_contratacion ILIKE '%régimen especial%', false) AS regimen_especial,
               -- Ley 80, art. 40: el 50 % se mide en salarios mínimos. Valor actual al SMMLV del año de la primera
               -- adición; valor inicial al del año de firma (comun/normas.py).
               CASE WHEN o.n_adiciones_valor > 0 AND o.valor_actual > 0 AND o.primera_adicion_valor IS NOT NULL
-                        AND c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0
+                        AND vi.valor_inicial > 0
                    THEN (o.valor_actual / """ + smmlv_sql("CAST(extract(year FROM o.primera_adicion_valor) AS int)") + """)
-                        / (c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) / """ + smmlv_sql("c.anio_firma") + """) - 1
+                        / (vi.valor_inicial / """ + smmlv_sql("c.anio_firma") + """) - 1
               END AS pct_smmlv_crudo
-       FROM contratos_riesgo c LEFT JOIN desviaciones_observadas o USING (id_contrato)""",
+       FROM contratos_riesgo c LEFT JOIN desviaciones_observadas o USING (id_contrato)
+            LEFT JOIN valores_contrato vc USING (id_contrato)
+            -- Valor al firmar. SECOP II no lo publica aparte («valor del contrato» se sobrescribe con cada adición),
+            -- así que se reconstruye con el proceso: precio base menos el descuento de adjudicación. Cuando el proceso
+            -- no pasó por la etapa formal de adjudicación (adjudicado = "No": toda la contratación directa y la de
+            -- régimen especial), SECOP publica el valor adjudicado como 0, lo que daría un descuento del 100 % y un
+            -- contrato de $0. Ese 0 es la marca de «sin adjudicación», no un valor: se usa el precio base, que en esas
+            -- modalidades es la cuantía con que se firma.
+            CROSS JOIN LATERAL (SELECT
+                CASE WHEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0 THEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0))
+                     WHEN c.descuento_adjudicacion >= 1 AND c.precio_base > 0 THEN c.precio_base END AS valor_inicial,
+                CASE WHEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0 THEN 'adjudicacion'
+                     WHEN c.descuento_adjudicacion >= 1 AND c.precio_base > 0 THEN 'precio_base' END AS valor_inicial_fuente
+            ) vi""",
     # Tamaño de la desviación (solo se muestra; la etiqueta del modelo sigue siendo sí/no):
     #   valor agregado: < 10 % leve · 10–30 % moderada · 30–45 % alta · ≥ 45 % muy alta (cerca del tope legal del 50 %)
     #   plazo agregado: < 10 % leve · 10–30 % moderada · 30–100 % alta · ≥ 100 % muy alta (el plazo se duplicó)
@@ -195,6 +208,12 @@ def reconciliar(motor, secop, tipos, corte, log=print, hoy=None):
                 valor_actual = EXCLUDED.valor_actual, actualizado = now(),
                 t_spark = least(o.t_spark, EXCLUDED.t_spark), t_viva = least(o.t_viva, EXCLUDED.t_viva)"""),
                    {"hoy": hoy.isoformat()})
+        cx.execute(text("""
+            INSERT INTO valores_contrato AS v (id_contrato, valor_secop, actualizado)
+            SELECT DISTINCT ON (e.id_contrato) e.id_contrato, e.valor, now()
+            FROM tmp_est e JOIN contratos_riesgo c USING (id_contrato) WHERE e.valor IS NOT NULL
+            ORDER BY e.id_contrato
+            ON CONFLICT (id_contrato) DO UPDATE SET valor_secop = EXCLUDED.valor_secop, actualizado = now()"""))
         # Si SECOP corrigió un registro y el contrato ya no muestra desviación, deja de contarse.
         retiradas = cx.execute(text("""DELETE FROM desviaciones_observadas o
                                        WHERE NOT EXISTS (SELECT 1 FROM tmp_obs t WHERE t.id_contrato = o.id_contrato)""")).rowcount

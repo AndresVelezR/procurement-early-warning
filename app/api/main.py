@@ -179,7 +179,7 @@ COLS_LISTA = """id_contrato, nombre_entidad, nit_entidad, tipo_de_contrato, moda
                 anio_firma, fecha_de_firma, precio_base, duracion_pactada_dias, riesgo, percentil_en_anio,
                 motivo_1, motivo_2, motivo_3, censurado, y, origen, llegada, ya_desviado, fecha_desviacion,
                 n_adiciones_valor, dias_adicionados, pct_valor_adicionado, pct_plazo_adicionado, tamano,
-                valor_inicial, valor_actual, pct_valor_smmlv, excede_tope, regimen_especial, cargado"""
+                valor_inicial, valor_inicial_fuente, valor_actual, pct_valor_smmlv, excede_tope, regimen_especial, cargado"""
 
 
 def _filtros_sql(anio, tipo, departamento, solo_vigentes, estado=None):
@@ -531,14 +531,19 @@ def valores(r: dict, d: dict) -> dict:
     """Valor y plazo: lo pactado al firmar, lo que hay hoy y dónde queda frente a la ley (comun/normas.py)."""
     f, v = r["ficha"], r["variables"]
     pb, desc = f.get("precio_base"), v.get("descuento_adjudicacion") or 0
-    inicial = pb * (1 - desc) if pb and pb > 0 and 0 <= desc < 1 else None
-    actual = d.get("valor_actual") if d.get("adiciones_en_valor") else inicial
-    pct = actual / inicial - 1 if inicial and actual and d.get("adiciones_en_valor") else None
+    # Misma regla que la vista v_contratos (comun/seguimiento.py): sin adjudicación registrada (valor adjudicado 0,
+    # descuento del 100 %) el valor al firmar es el precio base.
+    inicial, fuente = (pb * (1 - desc), "adjudicacion") if pb and pb > 0 and 0 <= desc < 1 else \
+        (pb, "precio_base") if pb and pb > 0 and desc >= 1 else (None, None)
+    con_adicion = bool(d.get("adiciones_en_valor"))
+    actual = d.get("valor_actual") or (None if con_adicion else inicial)
+    pct = actual / inicial - 1 if inicial and actual and con_adicion else None
     pct = pct if pct is not None and 0 <= pct <= 5 else None
     anio_adic = int(d["primera_adicion"][:4]) if d.get("primera_adicion") else None
     smmlv = normas.pct_en_smmlv(inicial, f.get("anio_firma"), actual, anio_adic) if pct is not None else None
     plazo, dias = v.get("duracion_pactada_dias"), d.get("dias_adicionados") or 0
-    return {"valor_inicial": inicial, "valor_actual": actual, "adicionado": (actual - inicial) if pct is not None else 0,
+    return {"valor_inicial": inicial, "valor_inicial_fuente": fuente, "valor_actual": actual, "con_adicion": con_adicion,
+            "adicionado": (actual - inicial) if pct is not None else 0,
             "pct_valor": pct, "pct_valor_smmlv": smmlv, "plazo_inicial_dias": plazo, "dias_prorroga": dias,
             "pct_plazo": dias / plazo if plazo and dias else None,
             "tope": normas.tope_legal(v.get("tipo_de_contrato"), v.get("modalidad_de_contratacion"), smmlv)}
