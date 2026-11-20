@@ -98,6 +98,21 @@ def definiciones():
     return f"{abiertas:,} alertas abiertas en indicador y lista; 90 días: {b['resumen']['firmados']:,} en el resumen"
 
 
+def bandeja_niveles():
+    """Bandeja del auditor: niveles excluyentes que suman el total (circular válido), esperadas y azar, y fecha de
+    cálculo de las probabilidades del corte."""
+    b = get(f"{API}/bandeja?dias=7&estado=alerta&limite=5000")
+    r = b["resumen"]
+    assert r["riesgo_alto"] + r["riesgo_medio_n"] + r["riesgo_bajo_n"] == r["firmados"], "los niveles no suman el total"
+    filas = b["contratos"]
+    assert len(filas) == r["firmados"], "la lista debe traer todos los elegibles con limite=5000"
+    esperadas, azar = sum(x["riesgo"] for x in filas[:10]), min(10, len(filas)) * r["riesgo_medio"]
+    assert esperadas >= azar - 1e-9, "la lista ordenada no puede esperar menos que el azar"
+    assert get(f"{API}/frescura").get("corte_calculado"), "falta la fecha de cálculo del corte"
+    return f"{r['firmados']:,} elegibles = {r['riesgo_alto']} alto + {r['riesgo_medio_n']} medio + " \
+           f"{r['riesgo_bajo_n']} bajo; 10 cupos esperan {esperadas:.1f} frente a {azar:.1f} al azar"
+
+
 def proveedor():
     c = get(f"{API}/ranking?anio=2024&limite=1")[0]
     d = get(f"{API}/contratos/{c['id_contrato']}")["contrato"]
@@ -256,6 +271,7 @@ prueba("Ficha de contrato con explicación", ficha)
 prueba("Contrato inexistente", no_existe)
 prueba("Bandeja de los últimos 7 días (y filtro de alertas)", bandeja)
 prueba("Una sola definición de alerta abierta y totales completos", definiciones)
+prueba("Bandeja: niveles que suman el total, esperadas frente al azar", bandeja_niveles)
 prueba("Perfil del contratista (seudonimizado)", proveedor)
 prueba("Seguimiento diario de desviaciones", seguimiento)
 prueba("Modelo operativo validado en 2025-2026", operativo)
