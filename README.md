@@ -54,19 +54,26 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 
 ```bash
 ./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
-./infra/probar_app.sh     # 22 pruebas de humo (23 si el acceso HTTPS está activo)
+./infra/probar_app.sh     # 24 pruebas de humo (25 si el acceso HTTPS está activo)
 ./infra/apagar_app.sh     # apaga para no gastar créditos
 ```
 
 **Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
 (Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
-**Dos vistas en el tablero:** la del auditor (Inicio con la historia en cuatro pasos, Contratos nuevos, Consultar un
-contrato, Priorizar auditorías con profundización departamento → entidad → contrato; cada fila abre la misma ficha
-con valor inicial, valor hoy, prórroga, tope legal en salarios mínimos y por qué del riesgo) y una técnica oculta
-(entrenamiento y prueba con la búsqueda de hiperparámetros, modelo en uso, impacto para el auditor, casos aplicados,
-costo-beneficio, datos y arquitectura) que se abre con el interruptor «Equipo técnico» o con `?vista=tecnica`. Las definiciones están en la ayuda de cada cifra y en «Cómo se
-calcula».
+**Dos vistas en el tablero:** la del auditor, en el orden en que decide:
+- **Revisión:** la cola de la semana con un selector de cupos y los elegibles, es decir, los contratos que llegaron y
+  aún no tienen adición ni prórroga. Muestra las desviaciones que se esperan con esa lista frente al azar.
+- **Expediente:** separa lo que se sabía al firmar (riesgo, por qué y el historial de la entidad y del contratista)
+  de lo que pasó después (valor y plazo en SECOP II). Desde ahí se abre el historial del contratista.
+- **Territorios:** mapa y entidades frente a lo esperable para sus tipos de contrato, con el detalle de cada
+  entidad.
+- **Evidencia:** lo que habría encontrado esta forma de priorizar en 2024 y en 2025-2026, frente a una regla simple
+  y al azar, con cuatro casos reales.
+
+La vista técnica (entrenamiento y prueba, modelo en uso, impacto, casos, costo-beneficio, datos y arquitectura) está
+oculta y se abre con el engranaje o con `?vista=tecnica`. La validación con usuarios sigue el protocolo de
+[docs/prueba_usabilidad.md](docs/prueba_usabilidad.md).
 
 ## Estructura
 
