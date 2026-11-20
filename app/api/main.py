@@ -88,7 +88,11 @@ def frescura():
                  "count(*) FILTER (WHERE origen = 'diario') AS nuevos_desde_corte FROM contratos_riesgo")
     ult = uno("SELECT ejecutada, tipo, contratos_nuevos FROM actualizaciones WHERE tipo IN ('diaria', 'corte') "
               "ORDER BY ejecutada DESC LIMIT 1")
+    # Cuándo se calcularon las probabilidades de los contratos del corte (origen='corte', columna cargado vacía):
+    # la última carga masiva del modelo. Los que llegan cada día traen su propia hora en `cargado`.
+    carga = uno("SELECT max(ejecutada) AS f FROM actualizaciones WHERE tipo = 'corte'")
     return {"fecha_corte_modelo": corte["f"] if corte else None, "ultima_actualizacion": ult,
+            "corte_calculado": carga["f"] if carga else None,
             "secop_publicado": secop_publicado(),
             "ultimo_seguimiento": seg,
             "vigentes_ya_desviados": uno("SELECT count(*) AS n FROM v_contratos WHERE censurado = 1 AND ya_desviado")["n"],
@@ -250,6 +254,8 @@ def bandeja(dias: int = Query(7, ge=1, le=90), tipo: Optional[str] = None, depar
     resumen = uno(f"""SELECT count(*) AS firmados, min(llegada) AS desde, max(llegada) AS hasta,
                              avg(riesgo) AS riesgo_medio, sum(riesgo) AS riesgo_suma,
                              count(*) FILTER (WHERE riesgo >= 0.5) AS riesgo_alto,
+                             count(*) FILTER (WHERE riesgo >= 0.3 AND riesgo < 0.5) AS riesgo_medio_n,
+                             count(*) FILTER (WHERE riesgo < 0.3) AS riesgo_bajo_n,
                              count(*) FILTER (WHERE ya_desviado) AS ya_desviados,
                              count(*) FILTER (WHERE origen = 'diario' AND fecha_de_firma < cargado - interval '3 days')
                                AS publicados_tarde
