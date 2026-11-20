@@ -135,4 +135,6 @@ docker compose up -d api tablero              # http://localhost:8501
 Cada fase tiene su hoja de dominio en `docs/` con las decisiones, las alternativas descartadas y la evidencia.
 Las principales: partición temporal (2021-2022 / 2023 / 2024), solo variables conocidas al firmar (sin fuga),
 censura por fecha de fin pactada, cruce contrato-proceso por `noticeUID`, comparación contra líneas base y
-probabilidades calibradas.
+probabilidades calibradas. Un valor adjudicado de 0 en SECOP II significa «proceso sin adjudicación formal» (toda la
+contratación directa y la de régimen especial), no un contrato de $0: el valor al firmar usa entonces el precio base
+(`docs/fase2_eda.md`, calidad de datos).

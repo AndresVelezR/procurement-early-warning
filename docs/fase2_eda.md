@@ -148,5 +148,16 @@ variables cambió por completo; lo de arriba es lo corregido.
   algunos con errores de magnitud). El modelo los usa tal cual (los árboles solo miran el orden). El cálculo del
   impacto en pesos excluye los de 100 % (valor inicial 0) y solo cuenta adiciones de entre 0 y 500 % del valor
   inicial; los negativos no se excluyen y quedan dentro de esa regla.
+  - **El descuento de 100 % no es un error de la fuente, es una convención.** En SECOP II un proceso que no pasa
+    por la etapa formal de adjudicación queda con `adjudicado = "No"` y `valor_total_adjudicacion = 0`. Se verificó en
+    datos.gov.co con los procesos publicados en 2025-S1: el 100 % de los marcados "No" tiene valor adjudicado 0, entre
+    ellos toda la contratación directa (449.499) y la de régimen especial (446.940). En esas modalidades la entidad
+    escoge al contratista directamente y el contrato se firma por la cuantía del proceso (su precio base), así que el
+    0 significa «sin adjudicación registrada», no «contrato de $0».
+  - Para mostrar el valor al firmar y medir adiciones, en esos casos se usa el precio base
+    (`v_contratos.valor_inicial_fuente = 'precio_base'`, 44.028 contratos). En el modelo el descuento queda en 1,0 y
+    funciona como marca de «sin adjudicación».
+  - El «valor hoy» del tablero es `valor_del_contrato` de SECOP II tal cual (tabla `valores_contrato`, se refresca
+    dos veces al día) y está para casi todos los contratos: en la fuente, solo ~0,3 % de los contratos tiene valor 0.
 - **Precio base:** máximos de billones de pesos, errores de digitación evidentes; con logaritmo no distorsionan.
 - **4 contratos** sin datos del proceso (nulos en todas las variables de competencia): se dejan, son 0,006 %.

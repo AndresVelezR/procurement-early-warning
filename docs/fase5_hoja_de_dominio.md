@@ -147,8 +147,9 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
   consultas y una base administrada.
 - **Mapa:** los departamentos con pocos contratos tienen cifras inestables (la tabla muestra cuántos hay); los
   contratos con departamento "No Definido" se cuentan pero no se pintan.
-- El valor inicial se reconstruye (precio base × (1 − descuento)): SECOP II no lo publica aparte porque el campo
-  «valor del contrato» se actualiza con cada adición. El % en salarios mínimos usa el año de la primera adición: si
+- El valor al firmar se reconstruye (precio base × (1 − descuento)): SECOP II no lo publica aparte porque el campo
+  «valor del contrato» se actualiza con cada adición. Si el proceso no tuvo adjudicación formal (contratación directa,
+  régimen especial), SECOP publica el valor adjudicado como 0 y se usa el precio base (ver `docs/fase2_eda.md`). El % en salarios mínimos usa el año de la primera adición: si
   hubo adiciones en años posteriores, el % real es igual o menor (aproximación conservadora).
 - Buscar por enlace del proceso tarda ~13 s (la búsqueda por URL de datos.gov.co es lenta); por ID, ~1 s.
 
