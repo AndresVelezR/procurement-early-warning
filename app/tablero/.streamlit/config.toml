@@ -10,10 +10,10 @@ toolbarMode = "minimal"
 
 [theme]
 base = "light"
-primaryColor = "#123b5a"
-backgroundColor = "#f6f7f8"
-secondaryBackgroundColor = "#eceef0"
-textColor = "#14202b"
+primaryColor = "#173452"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#F3F6F8"
+textColor = "#173452"
 borderColor = "#dde1e5"
 showWidgetBorder = true
 baseRadius = "0.5rem"
@@ -21,5 +21,5 @@ baseRadius = "0.5rem"
 font = "sans-serif"
 headingFont = "sans-serif"
 codeFont = "monospace"
-dataframeHeaderBackgroundColor = "#eef1f4"
-chartCategoricalColors = ["#2a78d6", "#52514e", "#9a9890", "#e0703c"]
+dataframeHeaderBackgroundColor = "#F3F6F8"
+chartCategoricalColors = ["#00847E", "#173452", "#9aa5b1", "#c98a00"]

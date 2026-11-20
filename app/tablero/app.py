@@ -1,48 +1,65 @@
 """Señal Temprana · tablero. Solo habla con la API (nunca con la base): separa presentación de datos.
 
-Estructura (una página por decisión del auditor, en el orden en que la toma):
-  1. Revisión ..... tengo k cupos: ¿qué contratos reviso? (cola de elegibles, riesgo estimado al firmar).
-  2. Expediente ... ¿por qué quedó en la lista y qué pasó después? (al firmar | después de la firma; contratista).
-  3. Territorios .. ¿dónde y en qué entidades se concentra? (desviación observada; drill-down
-                    Colombia › región › departamento › entidad › contrato).
-  4. Evidencia .... ¿sirve priorizar así? (prueba 2024 con desenlace conocido, frente al azar y a una regla).
-La evaluación del modelo (para quien califica el trabajo, no para el auditor) queda oculta: se abre con el
-engranaje del encabezado o con ?vista=tecnica. Es separación de uso, no de seguridad.
+Estructura del auditor (tres pestañas, en el orden en que decide):
+  1. Bandeja de entrada ......... tengo k cupos: ¿qué contratos reviso? (probabilidad estimada al firmar).
+  2. Expediente ................. ¿por qué quedó en la lista y qué pasó después? (predicción | resultado observado).
+  3. Territorios y entidades .... ¿dónde y en qué entidades se concentra? (desviación OBSERVADA; drill-down
+                                  Colombia › región › departamento › entidad › contrato).
+La evidencia técnica (entrenamiento, desempeño, prueba 2024 frente al azar y a una regla) NO está en la navegación del
+auditor: se abre con el engranaje del encabezado o con ?vista=tecnica. Es separación de uso, no de seguridad.
 """
+import base64
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
-st.set_page_config(page_title="Señal Temprana", page_icon=":material/radar:", layout="wide")
+LOGO = Path(__file__).parent / "datos" / "logo.png"
+st.set_page_config(page_title="Probabilidad de desviación contractual", page_icon=str(LOGO), layout="wide")
 
 import base  # noqa: E402
 import auditor  # noqa: E402
 import tecnico  # noqa: E402
-from base import AYUDA_ALERTAS, AYUDA_NIVEL, AYUDA_RIESGO, MARCA, TENUE, TINTA, TINTA_2, fecha, fecha_hora, get_opcional, pct, tasa_habitual  # noqa: E402
+from base import (AMBAR, AMBAR_FONDO, AMBAR_TEXTO, AYUDA_ALERTAS, AYUDA_NIVEL, AYUDA_RIESGO, DEFINICION_DESVIACION,  # noqa: E402
+                  EJE, FONDO_FILTROS, MARCA, PREDICCION, TENUE, TINTA, TINTA_2, fecha_hora, get_opcional, pct,
+                  tasa_habitual)
 
 st.markdown(f"""
 <style>
-  .block-container {{padding-top: 3.4rem; padding-bottom: 3rem; max-width: 1400px;}}
-  h3 {{font-weight: 600 !important;}}
-  h4 {{font-size: 1rem !important; font-weight: 600 !important; color: {TINTA_2}; padding: .6rem 0 .3rem !important;}}
-  .st-key-encabezado {{margin-bottom: .2rem;}}
-  .marca {{display: flex; align-items: baseline; gap: .6rem;}}
-  .marca .nombre {{font-size: 1.25rem; font-weight: 700; color: {MARCA};}}
-  .marca .sub {{font-size: .8rem; color: {TENUE};}}
-  .frescura {{font-size: .78rem; color: {TENUE}; text-align: right;}}
-  .frescura.atraso {{color: #bb4a1f; font-weight: 600;}}
-  [data-testid="stMetric"] {{background: #ffffff;}}
+  /* Ancho completo con márgenes laterales; una sola escala tipográfica (1,5 · 1,15 · 1 · 0,875 rem). */
+  .block-container {{padding: 3.2rem 2.2rem 3rem; max-width: none;}}
+  h3 {{font-size: 1.5rem !important; font-weight: 650 !important; color: {TINTA} !important; line-height: 1.3 !important;}}
+  h4 {{font-size: 1.05rem !important; font-weight: 650 !important; color: {TINTA} !important; padding: .7rem 0 .25rem !important;}}
+  .st-key-encabezado {{margin-bottom: .4rem;}}
+  .marca {{display: flex; align-items: center; gap: .7rem;}}
+  .marca img {{width: 40px; height: 40px;}}
+  .marca .nombre {{font-size: 1.15rem; font-weight: 700; color: {MARCA}; line-height: 1.15;}}
+  .marca .sub {{font-size: .82rem; color: {TINTA_2};}}
+  .frescura {{font-size: .8rem; color: {TENUE}; text-align: right;}}
+  .frescura.atraso {{color: {AMBAR_TEXTO}; font-weight: 600;}}
   [data-testid="stMetricValue"] {{font-weight: 600;}}
-  .st-key-barra_filtros {{margin-bottom: .3rem;}}
+  /* Barra de filtros: gris claro, alineada con el contenido. */
+  .st-key-barra_filtros {{background: {FONDO_FILTROS}; border-radius: .6rem; padding: .55rem .8rem; margin-bottom: .9rem;}}
   .st-key-barra_filtros [data-testid="stBaseButton-secondary"] {{border-radius: 999px; min-height: 2rem; padding: 0 .8rem;
       font-size: .82rem; background: #ffffff;}}
   [data-testid="stPlotlyChart"], [data-testid="stDeckGlJsonChart"] {{background: #ffffff; border-radius: .5rem;}}
   [class*="st-key-tarjeta_"] {{background: #ffffff; gap: .1rem;}}
-  .t-et {{font-size: .875rem; color: {TINTA};}}
-  .t-val {{font-size: 2.1rem; font-weight: 600; line-height: 1.15; color: {TINTA};}}
+  .t-et {{font-size: .875rem; color: {TINTA_2};}}
+  .t-val {{font-size: 2rem; font-weight: 650; line-height: 1.15; color: {TINTA}; font-variant-numeric: tabular-nums;}}
+  .t-val.pred {{color: {PREDICCION};}}
   .t-nota {{font-size: .85rem; color: {TINTA_2}; margin-top: .25rem;}}
-  .bajada {{font-size: .95rem; color: {TINTA_2}; margin: -.2rem 0 .8rem;}}
-  .columna {{font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: {MARCA};
-      border-bottom: 2px solid {MARCA}; padding-bottom: .3rem; margin-bottom: .6rem;}}
+  .bajada {{font-size: .95rem; color: {TINTA_2}; margin: -.2rem 0 .9rem; max-width: 70rem;}}
+  .anota {{font-size: .85rem; color: {TINTA_2}; border-left: 3px solid {EJE}; padding: .1rem 0 .1rem .6rem; margin: .2rem 0 .6rem;}}
+  /* Predicción (turquesa) frente a resultado observado (tinta): una franja de color y una etiqueta en cada bloque. */
+  .columna {{font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+      padding-bottom: .3rem; margin-bottom: .2rem; border-bottom: 3px solid;}}
+  .columna.pred {{color: {PREDICCION}; border-color: {PREDICCION};}}
+  .columna.obs {{color: {TINTA}; border-color: {TINTA};}}
+  .columna-nota {{font-size: .82rem; color: {TINTA_2}; margin-bottom: .7rem;}}
+  .alerta {{background: {AMBAR_FONDO}; color: {AMBAR_TEXTO}; border: 1px solid {AMBAR}; border-radius: 999px;
+      padding: .15rem .6rem; font-size: .82rem; font-weight: 650; display: inline-block; margin: .1rem 0 .3rem;}}
+  .definicion {{font-size: .85rem; color: {TINTA_2}; background: {FONDO_FILTROS}; border-radius: .4rem; padding: .5rem .7rem;}}
+  .st-key-panel_fila {{background: #ffffff; border-top: 4px solid {PREDICCION} !important;}}
 </style>""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------- páginas
@@ -50,12 +67,12 @@ if "vista_tecnica" not in st.session_state:
     st.session_state["vista_tecnica"] = st.query_params.get("vista") == "tecnica"
 
 AUDITOR = [
-    st.Page(auditor.revision, title="Revisión", icon=":material/checklist:", url_path="revision", default=True),
+    st.Page(auditor.revision, title="Bandeja de entrada", icon=":material/inbox:", url_path="bandeja", default=True),
     st.Page(auditor.expediente, title="Expediente", icon=":material/description:", url_path="expediente"),
-    st.Page(auditor.plan, title="Territorios", icon=":material/map:", url_path="territorios"),
-    st.Page(auditor.evidencia, title="Evidencia", icon=":material/verified:", url_path="resultados"),
+    st.Page(auditor.plan, title="Territorios y entidades", icon=":material/map:", url_path="territorios"),
 ]
 TECNICO = [
+    st.Page(auditor.evidencia, title="Resultados en 2024 y 2025", icon=":material/verified:", url_path="resultados"),
     st.Page(tecnico.evidencia, title="Evidencia del problema", icon=":material/insights:", url_path="evidencia"),
     st.Page(tecnico.territorio, title="Territorio y entidades", icon=":material/map:", url_path="territorio"),
     st.Page(tecnico.entrenamiento, title="Entrenamiento y prueba", icon=":material/model_training:", url_path="entrenamiento"),
@@ -65,11 +82,13 @@ TECNICO = [
     st.Page(tecnico.costo_beneficio, title="Costo-beneficio", icon=":material/balance:", url_path="costo-beneficio"),
     st.Page(tecnico.datos_arquitectura, title="Datos y arquitectura", icon=":material/schema:", url_path="arquitectura"),
 ]
-base.PAGINAS.update(revision=AUDITOR[0], expediente=AUDITOR[1], plan=AUDITOR[2], evidencia=AUDITOR[3])
+base.PAGINAS.update(revision=AUDITOR[0], expediente=AUDITOR[1], plan=AUDITOR[2], evidencia=TECNICO[0])
 paginas = {"": AUDITOR}
 if st.session_state["vista_tecnica"]:
     paginas["Evaluación del modelo"] = TECNICO
 pg = st.navigation(paginas, position="top")
+# Página actual: el expediente la usa para su botón «Volver» (bandeja o territorios).
+st.session_state["_pagina"] = next((k for k, p in base.PAGINAS.items() if p.url_path == pg.url_path), "revision")
 
 # ---------------------------------------------------------------------- encabezado
 fr = get_opcional("/frescura") or {}
@@ -87,18 +106,22 @@ else:
 
 with st.container(key="encabezado"):
     izq, der, ayuda, ajustes = st.columns([6, 2.4, .3, .3], vertical_alignment="center")
-    izq.markdown('<div class="marca"><span class="nombre">Señal Temprana</span>'
-                 '<span class="sub">Alerta temprana de la contratación pública · SECOP II</span></div>',
-                 unsafe_allow_html=True)
+    logo = base64.b64encode(LOGO.read_bytes()).decode()
+    izq.markdown(f'<div class="marca"><img src="data:image/png;base64,{logo}" alt="">'
+                 '<div><div class="nombre">Probabilidad de desviación contractual</div>'
+                 '<div class="sub">Contratos de SECOP II</div></div></div>', unsafe_allow_html=True)
     der.markdown(f'<div class="{clase}">{frescura}</div>', unsafe_allow_html=True,
                  help=f"Última revisión del sistema: {fecha_hora(revision)}. SECOP II se revisa dos veces al día.")
     with ayuda.popover("", icon=":material/help:", help="Glosario"):
         st.markdown(f"""
-**Riesgo al firmar.** {AYUDA_RIESGO}
+**Probabilidad de desviación (al firmar).** {AYUDA_RIESGO}
 
 **Nivel.** {AYUDA_NIVEL.format(habitual=pct(tasa_habitual()))}
 
-**Desviación.** El contrato tuvo al menos una adición en valor o una prórroga registrada en SECOP II.
+**Desviación.** {DEFINICION_DESVIACION}
+
+**Predicción y resultado.** En turquesa, lo que estima el modelo con los datos del día de la firma. En tinta, lo que
+SECOP II registró después (el resultado observado). En ámbar y con la palabra «Alerta», las alertas definidas.
 
 **Alerta abierta.** {AYUDA_ALERTAS}
 
