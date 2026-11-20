@@ -209,6 +209,18 @@ def grafico(fig, ancho=70, clave=None, seleccion=("points",), alto=None, al_eleg
     return None
 
 
+_N_TARJETA = {"n": 0}
+
+
+def tarjeta(etiqueta, valor, nota=None, ayuda=None, contenedor=None):
+    """Cifra con nota en texto (st.metric pone una flecha a todo «delta», aunque la nota no sea un cambio)."""
+    _N_TARJETA["n"] += 1
+    with (contenedor or st).container(border=True, key=f"tarjeta_{_N_TARJETA['n']}"):
+        st.markdown(f"<span class='t-et'>{etiqueta}</span>", unsafe_allow_html=True, help=ayuda)
+        st.markdown(f"<div class='t-val'>{valor}</div>" + (f"<div class='t-nota'>{nota}</div>" if nota else ""),
+                    unsafe_allow_html=True)
+
+
 def titulo(texto, ayuda=None, nivel_titulo=4):
     """Título de un gráfico o bloque: corto y declarativo; la interpretación va en el ícono de ayuda."""
     st.markdown(f"{'#' * nivel_titulo} {texto}", help=ayuda)
@@ -359,7 +371,8 @@ def preparar(df):
 
 def config_columnas():
     return {
-        "riesgo_pct": st.column_config.ProgressColumn("Riesgo al firmar", format="%.0f %%", min_value=0, max_value=100,
+        "puesto": st.column_config.NumberColumn("#", format="%d", width="small", help="Puesto en la cola de revisión."),
+        "riesgo_pct": st.column_config.ProgressColumn("Riesgo", format="%.0f %%", min_value=0, max_value=100,
                                                       help=AYUDA_RIESGO, width="small"),
         "nivel": st.column_config.TextColumn("Nivel", help=AYUDA_NIVEL.format(habitual=pct(tasa_habitual())), width="small"),
         "nombre_entidad": st.column_config.TextColumn("Entidad", width="medium", help="Entidad pública que firmó."),

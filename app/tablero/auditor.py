@@ -1,9 +1,9 @@
 """Páginas del auditor. Cada una responde una decisión y cada gráfico una pregunta de esa decisión (ver base.py).
 
-  Panorama nacional ............ cifras de la semana, ventana de auditoría y las alertas más urgentes.
-  Alertas de contratos nuevos .. lo que acaba de llegar: cuándo, de qué nivel y cuánto vale (riesgo ESTIMADO).
-  Plan de auditoría por entidad  dónde y a quién auditar (desviación OBSERVADA): mapa › patrones › embudo › entidad.
-  Expediente del contrato ...... por qué este riesgo, qué ha pasado en la ejecución y el historial de los actores.
+  Revisión ..... la cola de la semana: k cupos, elegibles, desviaciones esperadas frente al azar (riesgo ESTIMADO).
+  Expediente ... al firmar (riesgo y por qué) | después de la firma (SECOP II); historial del contratista.
+  Territorios .. dónde y en qué entidades (desviación OBSERVADA, frente a lo esperable por tipo de contrato).
+  Evidencia .... la prueba 2024: mismos cupos con el modelo, una regla simple y el azar; casos reales.
 """
 import math
 import re
@@ -17,6 +17,7 @@ import requests
 import streamlit as st
 
 from base import *  # noqa: F401,F403
+from base import tarjeta  # noqa: E402
 from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_RIESGO, AYUDA_TOPE, AYUDA_VALOR_INICIAL, CLASES_TASA, EJE, GRIS,
                   GRIS_CLARO, GRIS_OSC, MARCA, NARANJAS, NIVEL_COLOR, PAGINAS, REJILLA, ROJO, TENUE, TINTA, TINTA_2,
                   VACIO, AZUL, abrir_expediente, chip, chip_nivel, consultar_vivo, fecha, filtro, geojson_departamentos,
@@ -64,6 +65,10 @@ def _filtros(campos):
     """Un solo botón «Filtros». Lo que está activo se ve al lado como etiquetas que se quitan con ×."""
     v = {}
     with st.container(horizontal=True, vertical_alignment="center", gap="small", key="barra_filtros"):
+        if "cupos" in campos:
+            v["cupos"] = filtro("segmented_control", "Cupos de revisión", "cupos", CUPOS, 10,
+                                format_func=lambda k: f"{k} cupos", label_visibility="collapsed",
+                                help="Cuántos contratos puede revisar su equipo en el periodo.") or 10
         with st.popover("Filtros", icon=":material/tune:"):
             if "ventana" in campos:
                 v["dias"] = filtro("segmented_control", "Llegaron en los últimos", "ventana", [1, 7, 30, 90], 7,
@@ -77,8 +82,8 @@ def _filtros(campos):
                 v["niveles"] = filtro("pills", "Nivel de riesgo", "niveles", NIVELES, NIVELES,
                                       selection_mode="multi") or NIVELES
         if "ventana" in campos:
-            st.markdown(chip(f"Últimos {v['dias']} {'día' if v['dias'] == 1 else 'días'}", "#ffffff", TINTA_2, EJE),
-                        unsafe_allow_html=True, width="content")
+            st.markdown(chip(f"Llegaron en los últimos {v['dias']} {'día' if v['dias'] == 1 else 'días'}", "#ffffff",
+                             TINTA_2, EJE), unsafe_allow_html=True, width="content")
         activos = []
         if v["reg"] != "Todas":
             activos.append(("region", f"Región {v['reg']}"))
@@ -105,60 +110,97 @@ def _rgb(h, a=255):
     return [int(h[i:i + 2], 16) for i in (0, 2, 4)] + [a]
 
 
-# ====================================================================== 1. PANORAMA NACIONAL
-def panorama():
-    v = _filtros(["region", "tipo", "modalidad"])
-    q = dict(tipo=v["tipo"], modalidad=v["modalidad"], deps=v["deps"])
-    b7 = get("/bandeja", dias=7, limite=1, **q)["resumen"]
-    b14 = get("/bandeja", dias=14, limite=1, **q)["resumen"]
-    t = pd.DataFrame(get("/territorio", tipo=v["tipo"], modalidad=v["modalidad"]))
-    if v["deps"] and not t.empty:
-        t = t[t["departamento"].isin(v["deps"].split("|"))]
+# ====================================================================== 1. REVISIÓN DE LA SEMANA
+# La decisión del auditor: tiene k cupos de revisión por periodo. Elegibles = contratos que llegaron en la ventana y
+# todavía no tienen adición ni prórroga (aún hay algo que prevenir). Se asignan los k de mayor riesgo, con desempate
+# reproducible (API: riesgo, puntaje crudo, ID). Como el riesgo está calibrado, la suma de los riesgos de la lista es
+# el número de desviaciones que se espera encontrar; al azar se esperaría k × el riesgo medio de los elegibles.
+CUPOS = [5, 10, 20, 50]
+AYUDA_ELEGIBLES = ("Contratos que llegaron a SECOP II en el periodo elegido y todavía no tienen adición ni prórroga: "
+                   "donde una revisión aún puede prevenir. Los que ya llegaron desviados no entran a la cola.")
+AYUDA_ESPERADAS = ("Suma de los riesgos de los contratos de la lista. El riesgo está calibrado (de cada 100 contratos con "
+                   "riesgo 40 %, unos 40 se desvían), así que la suma es cuántos se espera que terminen con adición o "
+                   "prórroga. «Al azar» = los mismos cupos con el riesgo promedio de los elegibles.")
 
-    # Titular de la página: el hallazgo de la semana, calculado (cambia con los filtros).
-    n7, a7 = b7["firmados"], b7["riesgo_alto"]
-    n_ant = b14["firmados"] - n7
-    if n7:
-        titulo(f"{num(a7)} de los {num(n7)} contratos que llegaron esta semana tienen riesgo alto",
-               f"Riesgo alto: 50 % o más de probabilidad de terminar con adición o prórroga. {AYUDA_RIESGO}")
-    else:
-        titulo("Esta semana no llegaron contratos con estos filtros")
-    k = st.columns(3)
-    k[0].metric("Alertas abiertas", num(t["alertas_vigentes"].sum() if not t.empty else 0), border=True,
-                help=AYUDA_ALERTAS)
-    k[1].metric("Contratos nuevos · 7 días", num(n7), border=True, delta_color="off",
-                delta=(f"{'+' if n7 >= n_ant else '-'}{num(abs(n7 - n_ant))} frente a la semana anterior" if n_ant > 0
-                       else None),
-                help="Contratos que el sistema encontró publicados en SECOP II en los últimos 7 días.")
-    k[2].metric("Sobre el tope legal · desde 2021", num(t["excede_tope"].sum() if not t.empty else 0), border=True,
-                help="Contratos firmados desde 2021 cuyas adiciones en valor superan el 50 % del valor inicial. "
-                     + AYUDA_TOPE)
 
-    top = get("/ranking", estado="abierto", limite=10, **q)
-    if not top:
-        titulo("Ninguna alerta abierta con estos filtros")
+def revision():
+    v = _filtros(["cupos", "ventana", "region", "tipo", "modalidad"])
+    k = v["cupos"]
+    q = dict(dias=v["dias"], tipo=v["tipo"], modalidad=v["modalidad"], deps=v["deps"])
+    el = get("/bandeja", estado="alerta", limite=max(2 * k, 40), **q)
+    todos = get("/bandeja", limite=1, **q)["resumen"]
+    r, d = el["resumen"], pd.DataFrame(el["contratos"])
+    n = int(r["firmados"] or 0)
+    if not n:
+        titulo("No hay contratos elegibles con estos filtros", nivel_titulo=3)
+        st.markdown(_bajada(f"En los últimos {v['dias']} días no llegó ningún contrato sin adición ni prórroga. Amplíe "
+                            "el periodo o quite filtros."), unsafe_allow_html=True)
         return
-    d = preparar(pd.DataFrame(top))
-    titulo(_titular_urgentes(d), "Las 10 alertas abiertas de mayor riesgo: contratos en ejecución con riesgo alto y "
-                                 "todavía sin adición ni prórroga, cuando una revisión aún llega a tiempo. Un clic en "
-                                 "una fila abre el expediente.")
-    cortas = ["riesgo_pct", "nombre_entidad"] + [c for c in ("tipo_de_contrato", "departamento")
-                                                 if d[c].nunique() > 1] + ["valor_inicial_m"]
-    tabla_contratos(d, "atencion", cortas=cortas)
+    d = preparar(d)
+    d["puesto"] = range(1, len(d) + 1)
+    sel = d.head(k)
+    k_ef, alto = len(sel), int(r["riesgo_alto"] or 0)
+    esperadas, azar = float(sel["riesgo"].sum()), k_ef * float(r["riesgo_medio"] or 0)
+
+    titulo(f"Con estos {k_ef} contratos se esperan {num(esperadas)} desviaciones; al azar, {num(azar)}",
+           AYUDA_ESPERADAS, nivel_titulo=3)
+    partes = [f"{num(n)} contratos elegibles llegaron del {fecha(r['desde'])} al {fecha(r['hasta'])}",
+              f"{num(alto)} con riesgo alto"]
+    if n < k:
+        partes.append(f"sobran {k - n} cupos")
+    elif alto < k_ef:
+        partes.append(f"los últimos {k_ef - alto} cupos van a riesgo medio o bajo")
+    st.markdown(_bajada(" · ".join(partes) + "."), unsafe_allow_html=True)
+
+    izq, der = st.columns([3.6, 1], gap="medium")
+    with izq:
+        titulo(f"Los {k_ef} contratos a revisar, de mayor a menor riesgo",
+               "Un clic en una fila abre el expediente: por qué quedó en la lista y qué ha pasado desde la firma. El "
+               "motivo principal es la característica que más sube su riesgo según el modelo, con el dato real.")
+        cortas = ["puesto", "riesgo_pct", "nombre_entidad", "tipo_de_contrato"] + \
+                 (["departamento"] if sel["departamento"].nunique() > 1 else []) + ["valor_inicial_m", "motivo_1"]
+        tabla_contratos(sel, "revision", cortas=cortas, alto=min(38 + 35 * k_ef, 560))
+    with der:
+        st.markdown("<div style='height:2.6rem'></div>", unsafe_allow_html=True)
+        tarjeta("Elegibles", num(n), f"llegaron en {v['dias']} días", AYUDA_ELEGIBLES)
+        tarjeta("Con riesgo alto", num(alto), "50 % o más", "Riesgo al firmar de 50 % o más. " + AYUDA_RIESGO)
+        tarjeta("Desviaciones esperadas", num(esperadas, 1), f"{num(azar, 1)} si escogiera al azar", AYUDA_ESPERADAS)
+    _curva_cupos(d, k_ef, float(r["riesgo_medio"] or 0))
+
+    otros = int(todos["ya_desviados"] or 0)
+    if otros:
+        st.markdown(_bajada(f"Además, {num(otros)} contratos de este periodo llegaron ya con adición o prórroga: no entran a "
+                            "la cola porque ya no hay qué prevenir."), unsafe_allow_html=True)
+    st.page_link(PAGINAS["evidencia"], label="Por qué priorizar así: lo que habría encontrado esta regla en 2024",
+                 icon=":material/verified:")
 
 
-def _titular_urgentes(d):
-    """«Las 10 alertas más urgentes: 10 de interventoría, 7 en Bogotá». Solo nombra lo que se repite."""
-    partes = []
-    for col, prep in (("tipo_de_contrato", "de"), ("departamento", "en")):
-        moda = d[col].mode()
-        if len(moda):
-            n = int((d[col] == moda.iloc[0]).sum())
-            if n >= len(d) / 2:
-                nombre = moda.iloc[0] if col == "departamento" else moda.iloc[0].lower()
-                partes.append(f"{n} {prep} {nombre.replace('Distrito Capital de ', '')}")
-    cab = f"Las {len(d)} alertas más urgentes"
-    return f"{cab}: {', '.join(partes)}" if partes else f"{cab}, de mayor a menor riesgo"
+def _bajada(texto):
+    return f'<div class="bajada">{texto}</div>'
+
+
+def _curva_cupos(d, k, medio):
+    """Riesgo de cada puesto de la cola: los k elegidos en azul. Muestra cuánto rinde cada cupo adicional."""
+    g = d.head(max(2 * k, 30))
+    color = [AZUL if p <= k else GRIS_CLARO for p in g["puesto"]]
+    fig = go.Figure(go.Bar(x=g["puesto"], y=g["riesgo"], marker_color=color, customdata=g["nombre_entidad"],
+                           hovertemplate="Puesto %{x} · riesgo %{y:.0%}<br>%{customdata}<extra></extra>"))
+    fig.add_hline(y=medio, line_dash="dot", line_color=GRIS_OSC, annotation_text=f"Un contrato al azar: {pct(medio)}",
+                  annotation_position="top right", annotation_font=dict(size=12, color=TINTA_2))
+    fig.update_layout(height=280, bargap=0.15, showlegend=False,
+                      xaxis=dict(title="Puesto en la cola", showgrid=False),
+                      yaxis=dict(title="Riesgo al firmar", tickformat=".0%", range=[0, 1.05]))
+    r1, rk = float(g["riesgo"].iloc[0]), float(g["riesgo"].iloc[min(k, len(g)) - 1])
+    titulo(f"Del puesto 1 al {k}, el riesgo baja de {pct_riesgo(r1)} a {pct_riesgo(rk)}",
+           "Cada barra es un contrato de la cola, en orden. En azul, los que caben en sus cupos. La línea punteada es "
+           "lo que rinde un cupo si se escoge al azar. Mientras las barras sigan muy por encima de la línea, un cupo "
+           "más todavía rinde. Un clic en una barra abre el expediente.")
+    ev = grafico(fig, clave="g_cupos")
+    puntos = (ev or {}).get("selection", {}).get("points", []) if ev else []
+    if puntos:
+        i = puntos[0].get("point_index", puntos[0].get("point_number"))
+        if i is not None and i < len(g):
+            abrir_expediente(g.iloc[i]["id_contrato"])
 
 
 def _ventana(q):
@@ -205,97 +247,8 @@ def _ventana(q):
     grafico(fig)
 
 
-# ====================================================================== 2. ALERTAS DE CONTRATOS NUEVOS
-ESTADOS = {"Todos": None, "Sin adición ni prórroga": "alerta", "Ya desviado": "desviado", "Sobre el tope legal": "tope"}
-
-
-def alertas():
-    v = _filtros(["ventana", "region", "tipo", "modalidad", "niveles"])
-    r = get("/bandeja", dias=v["dias"], tipo=v["tipo"], modalidad=v["modalidad"], deps=v["deps"], limite=5000)
-    df = pd.DataFrame(r["contratos"])
-    if df.empty:
-        st.info("No llegaron contratos con estos filtros.", icon=":material/inbox:")
-        return
-    df = preparar(df)
-    df = df[df["nivel"].isin(v["niveles"])].reset_index(drop=True)
-    if df.empty:
-        st.info("Ningún contrato de los niveles elegidos.", icon=":material/inbox:")
-        return
-    izq, der = st.columns([1, 1.3], gap="large")
-    with izq:
-        titulo(_titular_riesgo_valor(df), "Cada punto es un contrato que llegó en la ventana elegida. Arriba de la línea, "
-                                          "riesgo alto (50 % o más). Arrastre sobre el gráfico para filtrar la lista.")
-        sel = _riesgo_valor(df)
-    with der:
-        t = df[df["id_contrato"].isin(sel)] if sel else df
-        t = t.sort_values("riesgo", ascending=False)
-        if sel:
-            titulo(f"{num(len(t))} contratos seleccionados en el gráfico")
-        else:
-            p = t.iloc[0]
-            titulo(f"El de mayor riesgo: {_corto(p['nombre_entidad'])} ({pct_riesgo(p['riesgo'])})",
-                   "Ordenados de mayor a menor riesgo. Un clic en una fila abre el expediente.")
-        tabla_contratos(t, "alertas", alto=440, cortas=["riesgo_pct", "nivel", "nombre_entidad", "valor_inicial_m"])
-
-
 def _corto(nombre, n=38):
     return textwrap.shorten(str(nombre), n, placeholder="…")
-
-
-def _titular_riesgo_valor(df):
-    """Cuántos tienen riesgo alto y, si el riesgo crece con el valor, dice que se concentra en los grandes."""
-    n, alto = len(df), int((df["nivel"] == "Alto").sum())
-    base = (f"{num(alto)} de {num(n)} contratos nuevos tienen riesgo alto" if alto
-            else f"Ninguno de los {num(n)} contratos nuevos tiene riesgo alto")
-    d = df[pd.to_numeric(df["valor_inicial"], errors="coerce") > 0]
-    if alto and len(d) >= 30:
-        rho = pd.to_numeric(d["riesgo"]).rank().corr(pd.to_numeric(d["valor_inicial"]).rank())
-        if rho >= 0.25:
-            return base + ", sobre todo los de mayor valor"
-        if rho <= -0.25:
-            return base + ", sobre todo los de menor valor"
-    return base
-
-
-def _riesgo_valor(df):
-    """Riesgo contra valor inicial (escala logarítmica). Solo el riesgo alto lleva color (el nivel ya lo dice el eje
-    vertical: colorear los tres niveles repetiría la misma información). Arrastrar sobre el gráfico filtra la lista."""
-    d = df[pd.to_numeric(df["valor_inicial"], errors="coerce") > 0].copy()
-    if d.empty:
-        return []
-    d["r"] = pd.to_numeric(d["riesgo"]).clip(0.01, 0.99)
-    fig = go.Figure()
-    ids = {}
-    tipo_traza = go.Scattergl if len(d) > 3000 else go.Scatter
-    grupos = ((d["nivel"] != "Alto", GRIS, 0.55), (d["nivel"] == "Alto", NIVEL_COLOR["Alto"], 0.9))
-    for i, (mask, color, opac) in enumerate(grupos):
-        s_ = d[mask]
-        ids[i] = s_["id_contrato"].tolist()
-        fig.add_trace(tipo_traza(
-            x=s_["valor_inicial"], y=s_["r"], mode="markers", showlegend=False,
-            marker=dict(color=color, size=9, opacity=opac, line=dict(color="white", width=1)),
-            customdata=np.c_[s_["nombre_entidad"], s_["tipo_de_contrato"], s_["valor_inicial"] / 1e6],
-            hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<br>$ %{customdata[2]:,.0f} M · riesgo "
-                          "%{y:.0%}<extra></extra>"))
-    fig.add_hline(y=0.5, line_dash="dot", line_color=GRIS_OSC, annotation_text="Riesgo alto: 50 % o más",
-                  annotation_position="top left", annotation_font=dict(size=11, color=TINTA_2))
-    p = d.loc[d["r"].idxmax()]
-    fig.add_annotation(x=math.log10(p["valor_inicial"]), y=p["r"], text=_corto(p["nombre_entidad"], 28), showarrow=True,
-                       arrowhead=0, arrowcolor=GRIS_OSC, ax=0, ay=-22, font=dict(size=11, color=TINTA))
-    marcas = [10 ** e for e in range(5, 13)]
-    fig.update_layout(height=440, dragmode="select", margin=dict(t=30),
-                      xaxis=dict(type="log", title="Valor inicial", tickvals=marcas, showgrid=False,
-                                 ticktext=["0,1 M", "1 M", "10 M", "100 M", "1.000 M", "10.000 M", "100.000 M", "1 B"]),
-                      yaxis=dict(title="Riesgo al firmar", tickformat=".0%", range=[0, 1.08]))
-    ev = grafico(fig, clave="g_dispersion", seleccion=("points", "box", "lasso"))
-    puntos = (ev or {}).get("selection", {}).get("points", []) if ev else []
-    sel = []
-    for p in puntos:
-        lista = ids.get(p.get("curve_number"), [])
-        i = p.get("point_index", p.get("point_number"))
-        if i is not None and i < len(lista):
-            sel.append(lista[i])
-    return sel
 
 
 # ====================================================================== 3. PLAN DE AUDITORÍA POR ENTIDAD
@@ -538,9 +491,11 @@ def _clic_tabla_ent():
         st.session_state["f_entidad"] = orden[filas[0]]
 
 
-AYUDA_DE_MAS = ("Contratos terminados con adición o prórroga por encima de los que tendría si se desviara como el país. "
-                "Combina tasa y tamaño: es lo que una auditoría a esa entidad puede encontrar de más. Negativo = se "
-                "desvía menos que el país.")
+AYUDA_DE_MAS = ("Contratos terminados con adición o prórroga por encima de los esperables: los que tendría si cada uno "
+                "de sus contratos se desviara como el país en su mismo tipo de contrato (así no se castiga a quien firma "
+                "muchas obras o interventorías, que se desvían más en todas partes). Combina tasa y tamaño: es lo que "
+                "una auditoría a esa entidad puede encontrar de más. Negativo = se desvía menos de lo esperable. Es "
+                "una diferencia para revisar, no una calificación de la gestión.")
 
 
 def _tabla_entidades(e):
@@ -549,13 +504,16 @@ def _tabla_entidades(e):
     st.session_state["_orden_entidades"] = t["nit_entidad"].tolist()
     st.session_state["_nombres_entidades"] = dict(zip(t["nit_entidad"], t["nombre_entidad"]))
     v = pd.DataFrame({"Entidad": t["nombre_entidad"], "Departamento": t["departamento"],
-                      "Desviación": 100 * t["tasa_observada"], "De más": t["de_mas"].round(),
-                      "Alertas abiertas": t["alertas_abiertas"]})
+                      "Desviación": 100 * t["tasa_observada"],
+                      "Desviados": [f"{num(a)} de {num(b)}" for a, b in zip(t["desviados_terminados"], t["terminados"])],
+                      "De más": t["de_mas"].round(), "Alertas abiertas": t["alertas_abiertas"]})
     st.dataframe(v, hide_index=True, width="stretch", height=500,
                  key="tabla_entidades", on_select=_clic_tabla_ent, selection_mode="single-row",
                  column_config={
                      "Entidad": st.column_config.TextColumn(width="medium"),
                      "Departamento": st.column_config.TextColumn(width="small"),
+                     "Desviados": st.column_config.TextColumn(width="small", help="Terminados con adición o prórroga, de "
+                                                                                  "sus contratos terminados."),
                      "De más": st.column_config.NumberColumn(format="%+d", width="small", help=AYUDA_DE_MAS),
                      "Alertas abiertas": st.column_config.NumberColumn("Alertas", format="%d", width="small",
                                                                        help=AYUDA_ALERTAS),
@@ -589,7 +547,8 @@ def plan():
     if not e.empty:
         e = e[e["terminados"] >= 5].copy()
         e["senal"] = [_senal(r, n, p0) for r, n in zip(e["tasa_observada"], e["terminados"])]
-        e["de_mas"] = e["desviados_terminados"] - p0 * e["terminados"]
+        esperados = e["esperados_por_tipo"] if "esperados_por_tipo" in e else p0 * e["terminados"]
+        e["de_mas"] = e["desviados_terminados"] - esperados.fillna(p0 * e["terminados"])
     nit = st.session_state.get("f_entidad")
     if nit and (e.empty or nit not in set(e["nit_entidad"])):
         nit = None
@@ -608,15 +567,15 @@ def plan():
         else:
             m = e.loc[e["de_mas"].idxmax()]
             titulo(f"{_corto(m['nombre_entidad'], 34)}: {num(m['de_mas'])} desviaciones más de lo esperable"
-                   if m["de_mas"] > 0 else "Ninguna entidad se desvía más que el país",
+                   if m["de_mas"] > 0 else "Ninguna entidad se desvía más de lo esperable",
                    f"{num(len(e))} entidades con al menos 10 contratos. {AYUDA_DE_MAS} Un clic en una fila muestra "
                    "sus contratos abajo.")
             _tabla_entidades(e)
     if nit:
-        _entidad(nit, e[e["nit_entidad"] == nit].iloc[0], p0)
+        _entidad(nit, e[e["nit_entidad"] == nit].iloc[0], p0, q)
 
 
-def _entidad(nit, fila, p0):
+def _entidad(nit, fila, p0, q):
     st.divider()
     st.markdown(f"### {fila['nombre_entidad']}")
     st.caption(f"NIT {nit} · {fila['departamento']} · {num(fila['contratos'])} contratos")
@@ -628,15 +587,17 @@ def _entidad(nit, fila, p0):
     k[2].metric("Adicionado", f"$ {millones(fila['pesos_adicionados'])} M" if not vacio(fila["pesos_adicionados"]) else "—",
                 border=True, help="Pesos agregados por adiciones en valor a sus contratos. M = millones de pesos.")
 
-    c = pd.DataFrame(get(f"/entidades/{nit}/contratos", limite=400))
+    resp = get(f"/entidades/{nit}/contratos", limite=40, **q)
+    c, total, n_vig = pd.DataFrame(resp["contratos"]), int(resp["total"]), int(resp["vigentes"])
     if c.empty:
         return
     c = preparar(c)
     hoy = pd.Timestamp.now().normalize()
     c = c.dropna(subset=["fecha_de_firma"])
-    c["fin"] = c["fin_pactado"].fillna(c["fecha_de_firma"] + pd.to_timedelta(c["duracion_pactada_dias"].fillna(30), unit="D"))
-    vig = c[c["censurado"] == 1]
-    c = pd.concat([vig, c[c["censurado"] == 0]]).head(40).sort_values("fecha_de_firma")
+    # Fin = fin pactado o firma + plazo. Sin ninguno de los dos no se inventa: el contrato no se dibuja y se avisa.
+    c["fin"] = c["fin_pactado"].fillna(c["fecha_de_firma"] + pd.to_timedelta(c["duracion_pactada_dias"], unit="D"))
+    sin_plazo = int(c["fin"].isna().sum())
+    c = c.dropna(subset=["fin"]).sort_values("fecha_de_firma")
     c["etq"] = [f"{t_} · {i.split('.')[-1]}" for t_, i in zip(c["tipo_de_contrato"], c["id_contrato"])]
     fig = go.Figure()
     curvas = {}
@@ -660,7 +621,7 @@ def _entidad(nit, fila, p0):
     ad = c.dropna(subset=["primera_adicion_valor"])
     if len(ad):
         sobre = ad["excede_tope"].fillna(False).astype(bool)
-        for mask, nombre_, color in ((~sobre, "Adición en valor", TINTA), (sobre, "Adición sobre el tope", ROJO)):
+        for mask, nombre_, color in ((~sobre, "Adición en valor", TINTA), (sobre, "Posible exceso del tope", ROJO)):
             g = ad[mask]
             if len(g):
                 fig.add_scatter(y=g["etq"], x=g["primera_adicion_valor"], mode="markers", name=nombre_,
@@ -673,12 +634,15 @@ def _entidad(nit, fila, p0):
                       xaxis=dict(type="date", title=None, tickformat="%m/%Y"),
                       yaxis=dict(type="category", categoryorder="array", categoryarray=c["etq"].tolist()[::-1],
                                  automargin=True, title=None))
-    n_vig, n_al = len(vig), int(((vig["riesgo"] >= 0.5) & ~vig["ya_desviado"].astype(bool)).sum())
+    n_al = int(fila["alertas_abiertas"] or 0)
     titulo(f"{num(n_al)} de sus {num(n_vig)} contratos en ejecución tienen alerta abierta" if n_vig
-           else "No tiene contratos en ejecución",
-           "Sus contratos en el tiempo, de la firma al fin pactado (los en ejecución primero). Color: nivel de riesgo al "
-           "firmar; rayado: prórroga; rombo: primera adición en valor (rojo si pasa el tope legal). Un clic en una "
-           "barra abre el expediente.")
+           else "No tiene contratos en ejecución con estos filtros",
+           "Sus contratos en el tiempo, de la firma al fin pactado (primero los en ejecución, luego los más recientes). "
+           "Color: nivel de riesgo al firmar; rayado: prórroga; rombo: primera adición en valor (rojo: posible exceso "
+           "del tope legal, para revisar). Un clic en una barra abre el expediente.")
+    st.markdown(_bajada(f"Se dibujan {num(len(c))} de sus {num(total)} contratos con estos filtros"
+                        + (f"; {sin_plazo} sin plazo registrado no se pueden dibujar" if sin_plazo else "") + "."),
+                unsafe_allow_html=True)
     ev = grafico(fig, clave=f"g_linea_{nit}")
     puntos = (ev or {}).get("selection", {}).get("points", []) if ev else []
     if puntos:
@@ -809,56 +773,191 @@ def _ejecucion(va, c, tipo):
     grafico(fig)
 
 
-def _factores(contrib, variables, nombres, crudo, riesgo, k=5):
-    """Las 5 características que más mueven el riesgo de este contrato (SHAP), en puntos porcentuales: cuánto
-    cambiaría el riesgo sin esa característica. Naranja sube, azul baja."""
+def _factores(contrib, variables, nombres, k=5):
+    """Las características que más empujan el riesgo de este contrato (valores SHAP del modelo). Se muestran en la
+    escala interna del modelo (log-odds): sirven para ver dirección y peso relativo, pero NO son puntos porcentuales ni
+    se suman al riesgo calibrado del encabezado (la calibración isotónica transforma el puntaje después)."""
     s_ = pd.Series({k_: v for k_, v in (contrib or {}).items() if not vacio(v)}, dtype=float)
     if s_.empty:
         return None
-    sig = lambda x: 1 / (1 + math.exp(-x))  # noqa: E731
-    p = min(max(crudo if not vacio(crudo) else riesgo, 1e-4), 1 - 1e-4)
-    logit = math.log(p / (1 - p))
-    efecto = pd.Series({v: sig(logit) - sig(logit - s_[v]) for v in s_.index})
-    top = efecto.reindex(efecto.abs().sort_values(ascending=False).index).head(k)[::-1]
+    top = s_.reindex(s_.abs().sort_values(ascending=False).index).head(k)[::-1]
+    maximo = float(top.abs().max()) or 1.0
     fig = go.Figure(go.Bar(
         x=top.values, y=[_etiqueta(v, variables, nombres) for v in top.index], orientation="h", width=0.55,
         marker_color=[NARANJAS[2] if x > 0 else AZUL for x in top.values], cliponaxis=False,
-        text=[f"{'+' if x >= 0 else '−'}{num(abs(x) * 100)} pp" for x in top.values], textposition="outside",
-        hovertemplate="%{y}<extra></extra>"))
-    lim = float(top.abs().max()) * 1.35
-    fig.update_layout(height=60 + 46 * len(top), showlegend=False, margin=dict(t=10, r=40),
-                      xaxis=dict(visible=False, range=[min(0, top.min()) * 1.35 - 0.001, max(0, top.max()) + lim * 0.3]),
+        text=["▲ sube" if x > 0 else "▼ baja" for x in top.values], textposition="outside",
+        hovertemplate="%{y}<br>Aporte en la escala del modelo: %{x:+.2f}<extra></extra>"))
+    fig.add_vline(x=0, line_color=GRIS_OSC, line_width=1)
+    fig.update_layout(height=60 + 46 * len(top), showlegend=False, margin=dict(t=10, r=60),
+                      xaxis=dict(visible=False, range=[min(0, top.min()) - 0.45 * maximo, max(0, top.max()) + 0.45 * maximo]),
                       yaxis=dict(automargin=True, title=None, showgrid=False))
-    v0, x0 = top.index[-1], float(top.iloc[-1])           # el de mayor efecto (la barra de arriba)
-    texto = (f"Lo que más {'sube' if x0 > 0 else 'baja'} su riesgo: {nombres.get(v0, v0).lower()} "
-             f"({'+' if x0 >= 0 else '−'}{num(abs(x0) * 100)} pp)")
+    v0, x0 = top.index[-1], float(top.iloc[-1])           # el de mayor peso (la barra de arriba)
+    texto = f"Lo que más {'sube' if x0 > 0 else 'baja'} su riesgo: {nombres.get(v0, v0).lower()}"
     return fig, texto
 
 
-def _titular_ejecucion(va):
+def _titular_ejecucion(va, c):
     partes = []
     p_val = va.get("pct_valor_smmlv") if not vacio(va.get("pct_valor_smmlv")) else va.get("pct_valor")
     if va["con_adicion"] and va["comparable"] and not vacio(p_val):
-        sobre = (va.get("tope") or {}).get("estado") in ("excede", "posible_exceso")
-        partes.append(f"adicionó {pct(p_val)} del valor" + (", sobre el tope legal" if sobre else ""))
+        partes.append(f"adicionó {pct(p_val)} del valor inicial")
     dias, plazo = va.get("dias_prorroga") or 0, va.get("plazo_inicial_dias")
     if dias:
         partes.append(f"se prorrogó {num(dias)} días" + (f" ({pct(dias / plazo)} del plazo)" if plazo else ""))
-    return ("Ya " + " y ".join(partes)) if partes else "Ejecución frente a lo pactado"
+    if partes:
+        return "Después de firmar " + " y ".join(partes)
+    if c.get("ya_desviado"):
+        return "Después de firmar tuvo adición o prórroga (sin magnitud comparable)"
+    return "Sin adición ni prórroga registradas en SECOP II"
 
 
-def _titular_historial(variables, habitual):
-    def lado(pref):
-        t_ = variables.get(f"{pref}_tasa_hist")
-        if vacio(t_):
-            return "sin historial"
-        return "por encima de lo habitual" if t_ > habitual + 0.02 else (
-            "por debajo de lo habitual" if t_ < habitual - 0.02 else "como lo habitual")
+def _ir_entidad(nit, dep, nombre=None):
+    """Abre la entidad en Territorios, con su departamento elegido para que aparezca en la tabla."""
+    if dep in region_de():
+        for clave, valor in (("region", region_de()[dep]), ("departamento", dep)):
+            st.session_state[f"f_{clave}"] = valor
+            st.session_state[f"w_{clave}"] = valor
+            st.session_state.setdefault("_puestos", set()).add(clave)
+    st.session_state["f_entidad"] = nit
+    if nombre:
+        st.session_state.setdefault("_nombres_entidades", {})[nit] = nombre
+    st.switch_page(PAGINAS["plan"])
 
-    e_, p_ = lado("ent"), lado("prov")
-    if e_ == p_:
-        return f"Entidad y contratista: historial {e_}"
-    return f"Historial: entidad {e_}, contratista {p_}"
+
+@st.dialog("Historial del contratista", width="large")
+def _dialogo_proveedor(seud, firma):
+    """Perfil del contratista (T4 de la propuesta): todos sus contratos en la base, lo que se sabía al firmar el
+    contrato abierto y lo que pasó después. Identificador seudonimizado: el documento real nunca está en la base."""
+    p = get_opcional(f"/proveedores/{seud}", antes_de=str(firma)[:10] if firma else None)
+    if not p:
+        st.info("Este contratista no tiene otros contratos en la base.")
+        return
+    r, habitual = p["resumen"], tasa_habitual()
+    tasa = r["desviados_terminados"] / r["terminados"] if r["terminados"] else None
+    if tasa is None:
+        cab = f"{num(r['contratos'])} contratos, ninguno terminado todavía"
+    else:
+        cab = (f"Se desvió en {num(r['desviados_terminados'])} de sus {num(r['terminados'])} contratos terminados "
+               f"({pct(tasa)}; lo habitual es {pct(habitual)})")
+    titulo(cab, "Contratos de este contratista en la base (los cinco tipos del alcance, firmados desde 2021). El "
+                "identificador está seudonimizado. El historial que usó el modelo cuenta también contratos anteriores "
+                "a 2021, por eso puede ser mayor.", nivel_titulo=3)
+    st.markdown(_bajada(f"Contratista {seud[:8]}… · {num(r['entidades'])} entidades en {num(r['departamentos'])} "
+                        f"departamentos · firmó entre {fecha(r['primera_firma'])} y {fecha(r['ultima_firma'])}"),
+                unsafe_allow_html=True)
+    k = st.columns(3)
+    tarjeta("Al firmar este contrato", f"{num(r['previos'])} previos",
+            f"{num(r['previos_desviados_conocidos'])} con desviación ya conocida",
+            "Contratos firmados antes de esta firma, y cuántos de ellos ya tenían adición o prórroga conocida en ese "
+            "momento (lo que se podía saber, sin mirar el futuro).", k[0])
+    k[1].metric("Alertas abiertas", num(r["alertas_abiertas"]), border=True, help=AYUDA_ALERTAS)
+    k[2].metric("Posible exceso del tope", num(r["excede_tope"]), border=True, help=AYUDA_TOPE)
+    a = pd.DataFrame(p["por_anio"])
+    if len(a) > 1:
+        fig = go.Figure()
+        fig.add_bar(x=a["anio_firma"], y=a["terminados"] - a["desviados"], name="Terminados sin desviación",
+                    marker_color=GRIS_CLARO)
+        fig.add_bar(x=a["anio_firma"], y=a["desviados"], name="Terminados con adición o prórroga", marker_color=NARANJAS[2])
+        fig.add_bar(x=a["anio_firma"], y=a["contratos"] - a["terminados"], name="En ejecución", marker_color=VACIO,
+                    marker_line=dict(color=GRIS, width=1))
+        fig.update_layout(barmode="stack", height=230, xaxis=dict(title="Año de firma", dtick=1, showgrid=False),
+                          yaxis=dict(title="Contratos"), margin=dict(t=40))
+        grafico(fig)
+    d = preparar(pd.DataFrame(p["contratos"]))
+    tabla_contratos(d, f"prov_{seud[:8]}", alto=300,
+                    cortas=["riesgo_pct", "nombre_entidad", "tipo_de_contrato", "fecha_de_firma", "que_paso"])
+
+
+def _encabezado(idc, c, fi, variables, riesgo, vivo):
+    a, b = st.columns([5, 1.3], vertical_alignment="bottom")
+    a.markdown(f"### {fi.get('nombre_entidad') or c.get('nombre_entidad') or idc}")
+    if fi.get("url_secop"):
+        b.link_button("Abrir en SECOP II", fi["url_secop"], icon=":material/open_in_new:", width="stretch")
+    elif c and b.button("Consultar SECOP II", icon=":material/sync:", width="stretch",
+                        help="Trae de SECOP II, en este momento, el estado del contrato y el enlace a su expediente."):
+        st.session_state[f"_vivo_{idc}"] = True
+        st.rerun()
+    chips = []
+    for x in (c.get("tipo_de_contrato") or variables.get("tipo_de_contrato"), c.get("modalidad_de_contratacion"),
+              c.get("departamento") or variables.get("departamento"),
+              f"Firmado el {fecha(fi.get('fecha_de_firma') or c.get('fecha_de_firma'))}", idc):
+        if x:
+            chips.append(chip(x, "#ffffff", TINTA_2, EJE))
+    st.markdown("".join(chips), unsafe_allow_html=True)
+
+
+def _al_firmar(idc, c, variables, contrib, riesgo, vivo):
+    """Columna izquierda: solo lo que se sabía el día de la firma."""
+    st.markdown('<div class="columna">Al firmar · lo que sabía el modelo</div>', unsafe_allow_html=True)
+    pc = c.get("percentil_en_anio")
+    tarjeta("Riesgo al firmar", f"{pct_riesgo(riesgo)} <span style='font-size:1rem'>{chip_nivel(riesgo)}</span>",
+            f"Más riesgoso que el {pct(pc)} de los contratos firmados en {c.get('anio_firma')}" if not vacio(pc) else None,
+            AYUDA_RIESGO)
+    if vivo and vivo.get("historial") == "recortado_a_la_firma":
+        st.caption("Historial de entidad y contratista reconstruido a la fecha de firma con los contratos de la base.")
+    nombres = {x["variable"]: x["nombre"] for x in get("/importancia")}
+    res = _factores(contrib, variables, nombres)
+    if res is not None:
+        fig, texto = res
+        titulo(texto, "Las 5 características que más empujan el riesgo de este contrato según el modelo (valores "
+                      "SHAP), con el dato real. Naranja sube, azul baja. El largo de la barra compara su peso entre sí "
+                      "en la escala interna del modelo: no son puntos porcentuales y no se suman al riesgo de arriba. "
+                      "Muestran asociación, no causa: indican qué revisar en el expediente.")
+        grafico(fig)
+    habitual = tasa_habitual()
+    titulo("Historial a la fecha de firma",
+           "Parte de los contratos anteriores a esta firma que terminó con adición o prórroga, para la entidad y para el "
+           f"contratista (suavizada: con pocos contratos se acerca a lo habitual, {pct(habitual)}).")
+    h = st.columns(2)
+    for col, pref, nombre in ((h[0], "ent", "Entidad"), (h[1], "prov", "Contratista")):
+        tasa = variables.get(f"{pref}_tasa_hist")
+        n_prev = variables.get(f"{pref}_contratos_previos") or 0
+        col.metric(f"{nombre} · {num(n_prev)} contratos previos", "Sin historial" if not n_prev or vacio(tasa) else pct(tasa),
+                   border=True, delta_color="inverse",
+                   delta=None if not n_prev or vacio(tasa) else
+                   f"{'+' if tasa >= habitual else '-'}{num(abs(tasa - habitual) * 100)} pp frente a lo habitual")
+    b = st.columns(2)
+    if c.get("nit_entidad"):
+        if b[0].button("Ver la entidad", icon=":material/account_balance:", key=f"ent_{idc}", width="stretch"):
+            _ir_entidad(c["nit_entidad"], c.get("departamento"), c.get("nombre_entidad"))
+    if c.get("documento_proveedor"):
+        if b[1].button("Ver el contratista", icon=":material/badge:", key=f"prov_{idc}", width="stretch"):
+            _dialogo_proveedor(c["documento_proveedor"], c.get("fecha_de_firma"))
+
+
+def _despues(c, va, tipo, vivo):
+    """Columna derecha: lo que pasó después de la firma (SECOP II hoy). No entra al modelo."""
+    st.markdown('<div class="columna">Después de la firma · SECOP II</div>', unsafe_allow_html=True)
+    titulo(_titular_ejecucion(va, c),
+           "Lo que registra SECOP II después de la firma. No entra al modelo: el riesgo de la izquierda se calculó sin "
+           "conocer nada de esto. Valor inicial = precio base menos el descuento de adjudicación.")
+    ini, act = va.get("valor_inicial"), va.get("valor_actual")
+    plazo, dias = va.get("plazo_inicial_dias"), va.get("dias_prorroga") or 0
+    k = st.columns(2)
+    adiciono = va["con_adicion"] and va["comparable"] and not vacio(act) and not vacio(ini)
+    if not va["comparable"]:
+        val, nota = "No comparable", "el precio base cubre varios contratos (lotes)"
+    elif adiciono:
+        val, nota = f"$ {millones(act)} M", f"inicial $ {millones(ini)} M · +$ {millones(act - ini)} M"
+    else:
+        val, nota = (f"$ {millones(ini)} M" if not vacio(ini) else "—"), "valor inicial, sin adición"
+    tarjeta("Valor hoy" if adiciono else "Valor", val, nota, AYUDA_VALOR_INICIAL, k[0])
+    tarjeta("Plazo hoy" if dias else "Plazo", f"{num(plazo + dias)} días" if not vacio(plazo) else "Sin dato",
+            (f"pactado {num(plazo)} · +{num(dias)} de prórroga" if dias else "pactado, sin prórroga")
+            if not vacio(plazo) else "el contrato no reportó plazo",
+            "Plazo resultante = plazo pactado al firmar + días de prórroga registrados.", k[1])
+    if va["con_adicion"] or dias:
+        _ejecucion(va, c, tipo)
+    tope = (va.get("tope") or {}).get("estado")
+    if tope in ("excede", "posible_exceso"):
+        st.markdown(chip("Señal para revisar: la adición pasa el 50 % del valor inicial en salarios mínimos", "#fdecec",
+                         ROJO, ROJO), unsafe_allow_html=True, help=AYUDA_TOPE + " La determinación final exige revisar "
+                                                                               "los documentos del expediente.")
+    fd = c.get("fecha_desviacion")
+    if fd:
+        st.markdown(_bajada(f"El sistema conoció la desviación el {fecha(fd)}."), unsafe_allow_html=True)
+    fuente = "consulta en vivo a SECOP II" if vivo else "seguimiento diario (SECOP II se revisa dos veces al día)"
+    st.caption(f"Fuente: {fuente}.")
 
 
 def _simulador(variables, clave):
@@ -885,8 +984,9 @@ def _simulador(variables, clave):
 
 
 def _mostrar(idc, vivo=None):
+    """Muestra de inmediato lo guardado en la base; SECOP II en vivo solo si el contrato no está o si se pide."""
     db = get_opcional(f"/contratos/{idc}")
-    if vivo is None:
+    if vivo is None and (not db or st.session_state.get(f"_vivo_{idc}")):
         with st.spinner("Consultando SECOP II…"):
             res = _resultado_vivo(idc, idc)
         vivo = res[0] if res else None
@@ -894,65 +994,112 @@ def _mostrar(idc, vivo=None):
         st.warning("No se encontró el contrato en la base ni en SECOP II.", icon=":material/search_off:")
         return
     c = (db or {}).get("contrato") or {}
-    fi, d = (vivo or {}).get("ficha") or {}, (vivo or {}).get("desenlace") or {}
+    fi = (vivo or {}).get("ficha") or {}
     variables = (db or {}).get("variables") or (vivo or {}).get("variables") or {}
     contrib = (db or {}).get("contribuciones") or (vivo or {}).get("contribuciones")
     va = _valores(c, (vivo or {}).get("valores"))
     tipo = c.get("tipo_de_contrato") or variables.get("tipo_de_contrato")
     riesgo = c["riesgo"] if c else vivo["riesgo"]
-    crudo = c.get("puntaje_crudo") if c else vivo.get("puntaje_crudo")
 
-    # Encabezado: entidad, etiquetas y enlace a SECOP II.
-    a, b = st.columns([5, 1], vertical_alignment="bottom")
-    a.markdown(f"### {fi.get('nombre_entidad') or c.get('nombre_entidad') or idc}")
-    if fi.get("url_secop"):
-        b.link_button("SECOP II", fi["url_secop"], icon=":material/open_in_new:", width="stretch")
-    estado = que_paso(c) if c else ("Con adición o prórroga" if d.get("ya_desviado") else "Sin adición ni prórroga")
-    chips = [chip_nivel(riesgo),
-             chip(estado, "#fdecec" if "tope" in estado else "#ffffff", ROJO if "tope" in estado else TINTA, EJE)]
-    for x in (tipo, c.get("departamento") or variables.get("departamento"),
-              f"Firmado el {fecha(fi.get('fecha_de_firma') or c.get('fecha_de_firma'))}", idc):
-        if x:
-            chips.append(chip(x, "#ffffff", TINTA_2, EJE))
-    st.markdown("".join(chips), unsafe_allow_html=True)
-
-    k = st.columns(4)
-    ini, act = va.get("valor_inicial"), va.get("valor_actual")
-    k[0].metric("Valor inicial", f"$ {millones(ini)} M" if not vacio(ini) and va["comparable"] else "No comparable",
-                border=True, help=AYUDA_VALOR_INICIAL + ("" if va["comparable"] else
-                                                         " Este proceso tiene un precio base que cubre varios contratos "
-                                                         "(lotes): el valor inicial de este contrato no se puede calcular."))
-    k[1].metric("Valor hoy", f"$ {millones(act)} M" if not vacio(act) else "—", border=True)
-    k[2].metric("Plazo pactado", f"{num(va.get('plazo_inicial_dias'))} días" if not vacio(va.get("plazo_inicial_dias")) else "—",
-                border=True)
-    k[3].metric("Prórroga", f"+{num(va.get('dias_prorroga'))} días" if va.get("dias_prorroga") else "Ninguna", border=True)
-
-    nombres = {x["variable"]: x["nombre"] for x in get("/importancia")}
-    izq, der = st.columns([1.2, 1], gap="large")
+    st.page_link(PAGINAS["revision"], label="Volver a la revisión", icon=":material/arrow_back:")
+    _encabezado(idc, c, fi, variables, riesgo, vivo)
+    izq, der = st.columns(2, gap="large")
     with izq:
-        res = _factores(contrib, variables, nombres, crudo, riesgo)
-        if res is not None:
-            fig, texto = res
-            titulo(texto, "Las 5 características que más suben (naranja) o bajan (azul) el riesgo de este contrato según "
-                          "el modelo, en puntos porcentuales. Muestran asociación, no causa.")
-            grafico(fig)
+        _al_firmar(idc, c, variables, contrib, riesgo, vivo)
     with der:
-        if va["con_adicion"] or va.get("dias_prorroga"):
-            titulo(_titular_ejecucion(va), "Valor y plazo de hoy frente a lo pactado al firmar. La marca roja es el tope "
-                                           "legal de las adiciones en valor (150 % del valor inicial).")
-            _ejecucion(va, c, tipo)
-        habitual = tasa_habitual()
-        titulo(_titular_historial(variables, habitual),
-               "Parte de los contratos anteriores a esta firma que terminó con adición o prórroga, para la entidad y "
-               f"para el contratista. Lo habitual: {pct(habitual)}.")
-        h = st.columns(2)
-        for col, pref, nombre in ((h[0], "ent", "Entidad"), (h[1], "prov", "Contratista")):
-            tasa = variables.get(f"{pref}_tasa_hist")
-            col.metric(f"{nombre} · {num(variables.get(f'{pref}_contratos_previos') or 0)} contratos",
-                       "—" if vacio(tasa) else pct(tasa), border=True, delta_color="inverse",
-                       delta=None if vacio(tasa) else f"{'+' if tasa >= habitual else '-'}{num(abs(tasa - habitual) * 100)} pp "
-                                                       "frente a lo habitual",
-                       help="Parte de sus contratos anteriores a esta firma que terminó con adición o prórroga (suavizada: "
-                            "con pocos contratos se acerca a lo habitual).")
+        _despues(c, va, tipo, vivo)
     if variables:
         _simulador(variables, idc)
+
+
+# ====================================================================== 5. EVIDENCIA: ¿SIRVE PRIORIZAR ASÍ?
+COHORTES = {"Prueba 2024": ("prueba_2024", "los contratos firmados en 2024 ya terminados"),
+            "Monitoreo 2025–2026": ("monitoreo_2025_2026", "los contratos firmados en 2025 y 2026 ya terminados")}
+CASOS = {"acierto": "Acierto", "falsa_alarma": "Falsa alarma", "no_detectado": "Omisión costosa",
+         "entidad_nueva": "Entidad sin historial"}
+
+
+def evidencia():
+    """La prueba de que la cola de Revisión sirve: misma capacidad, tres maneras de escoger, desenlace conocido."""
+    im = get_opcional("/impacto")
+    if not im:
+        st.info("Aún no se ha generado la evaluación de impacto en el servidor (modelo/impacto.py).")
+        return
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="barra_filtros"):
+        coh = st.segmented_control("Cohorte", list(COHORTES), default="Prueba 2024", key="w_cohorte",
+                                   label_visibility="collapsed") or "Prueba 2024"
+        caps = im[COHORTES[coh][0]]["capacidades"]
+        opciones = [c_["capacidad"] for c_ in caps]
+        cap = st.segmented_control("Capacidad", opciones, default=0.1 if 0.1 in opciones else opciones[0],
+                                   key="w_capacidad", format_func=lambda x: f"Revisar el {pct(x)}",
+                                   label_visibility="collapsed") or 0.1
+    bloque = im[COHORTES[coh][0]]
+    c = next(c_ for c_ in caps if abs(c_["capacidad"] - cap) < 1e-9)
+    rev, mod, reg, az = c["revisiones"], c["modelo"]["desviados"], c["regla_tipo"]["desviados"], c["azar"]["desviados"]
+    tot = bloque["totales"]["desviados"]
+
+    titulo(f"Con {num(rev)} revisiones, el modelo encontró {num(mod - reg)} desviados más que la regla por tipo "
+           f"y {num(mod / az, 1)} veces los del azar", nivel_titulo=3)
+    st.markdown(_bajada(f"Se ordenaron {num(bloque['n'])} contratos ({COHORTES[coh][1]}) solo con lo que se sabía al "
+                        f"firmar, y se revisó el {pct(cap)} de mayor riesgo. De todos ellos, {num(tot)} terminaron con "
+                        "adición o prórroga. El modelo nunca vio estos años al entrenar."), unsafe_allow_html=True)
+
+    izq, der = st.columns([1.4, 1], gap="large")
+    with izq:
+        filas = [("Revisar al azar", az, GRIS_CLARO, "≈"), ("Regla: según el tipo de contrato", reg, GRIS, ""),
+                 ("Señal Temprana", mod, AZUL, "")]
+        fig = go.Figure(go.Bar(y=[f[0] for f in filas], x=[f[1] for f in filas], orientation="h", width=0.6,
+                               marker_color=[f[2] for f in filas], text=[f"{f[3]}{num(f[1])}" for f in filas],
+                               textposition="outside", cliponaxis=False,
+                               hovertemplate="%{y}: %{x:,.0f} desviados entre " + num(rev) + " revisados<extra></extra>"))
+        fig.update_layout(height=260, margin=dict(t=10, r=70), showlegend=False,
+                          xaxis=dict(title=f"Contratos con desviación entre los {num(rev)} revisados", rangemode="tozero",
+                                     range=[0, mod * 1.18]),
+                          yaxis=dict(title=None, showgrid=False, autorange="reversed"))
+        titulo("Mismos cupos, tres maneras de escoger",
+               "Cada barra cuenta cuántos de los contratos escogidos terminaron con adición o prórroga. Al azar es el "
+               "valor esperado; la regla por tipo es una política simple que una oficina podría aplicar sin modelo "
+               "(ordenar por la tasa de desviación de cada tipo de contrato en 2021–2022).")
+        grafico(fig)
+    with der:
+        k = st.columns(2)
+        k[0].metric("Acierto entre revisados", pct(mod / rev, 1), border=True,
+                    help=f"{num(mod)} de los {num(rev)} revisados terminaron con adición o prórroga.")
+        k[1].metric("Desviados cubiertos", pct(mod / tot, 1), border=True,
+                    help=f"{num(mod)} de los {num(tot)} desviados del año quedaron en la lista.")
+        k = st.columns(2)
+        k[0].metric("Desviados fuera de la lista", num(tot - mod), border=True,
+                    help="Con esta capacidad no se alcanzan a revisar: es el costo de tener cupos limitados.")
+        k[1].metric("Pesos adicionados en la lista", f"{pct(c['cobertura_modelo']['pesos'])}", border=True,
+                    help=f"Parte de los pesos adicionados del año que estaban en los contratos escogidos, entre los "
+                         f"{num(bloque['pesos_medibles'])} contratos con adición medible. Describe lo ocurrido; no es "
+                         "un ahorro demostrado.")
+
+    if coh == "Prueba 2024" and im.get("casos_2024"):
+        st.divider()
+        casos = {x["caso"]: x for x in im["casos_2024"]}
+        eleg = st.segmented_control("Caso", [k_ for k_ in CASOS if k_ in casos], default="acierto", key="w_caso",
+                                    format_func=CASOS.get, label_visibility="collapsed") or "acierto"
+        x = casos[eleg]
+        if x["y"]:
+            res = "terminó con " + " y ".join(filter(None, [
+                f"adición de {pct(x['pct_valor'])} del valor" if x.get("y_adicion") and not vacio(x.get("pct_valor")) else
+                ("adición" if x.get("y_adicion") else None),
+                f"prórroga de {num(x['dias_prorroga'])} días" if x.get("dias_prorroga") else None]))
+        else:
+            res = "no tuvo adición ni prórroga"
+        titulo(f"{CASOS[eleg]}: riesgo {pct_riesgo(x['riesgo'])} al firmar y {res}",
+               f"Regla con que se escogió: {x['regla'].lower()}. Riesgo del modelo de evaluación (entrenado con "
+               "2021–2022, el mismo de las barras de arriba).")
+        st.markdown(_bajada(f"{x['entidad'].title()} · {x['tipo']} por {x['modalidad'].lower()} · {x['departamento']} · "
+                            f"firmado el {fecha(x['fecha_de_firma'])} · valor inicial $ {millones(x['valor_inicial'])} M"),
+                    unsafe_allow_html=True)
+        a, b = st.columns(2, gap="large")
+        a.markdown("**Lo que subió su riesgo**\n" + "\n".join(f"- {t}" for t in x["suben"]))
+        b.markdown("**Lo que lo bajó**\n" + "\n".join(f"- {t}" for t in x["bajan"]))
+        if st.button("Abrir su expediente", icon=":material/description:", key="abrir_caso",
+                     help="El expediente muestra el riesgo del modelo en uso (entrenado hasta 2023), que puede diferir "
+                          "un poco del de evaluación de esta página."):
+            abrir_expediente(x["id_contrato"])
+    st.caption(f"Modelo de {im.get('modelo', 'evaluación')} · corte {fecha(im.get('fecha_corte'))}. El detalle "
+               "técnico (curvas, calibración, comparación de modelos) está en el engranaje del encabezado.")

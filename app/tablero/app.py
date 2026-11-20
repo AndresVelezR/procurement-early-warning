@@ -1,11 +1,11 @@
 """Señal Temprana · tablero. Solo habla con la API (nunca con la base): separa presentación de datos.
 
 Estructura (una página por decisión del auditor, en el orden en que la toma):
-  1. Panorama nacional ............ ¿cómo está la contratación hoy? cifras de la semana y lo más urgente.
-  2. Alertas de contratos nuevos .. ¿qué vigilo de lo que acaba de llegar? (unidad: el contrato, riesgo estimado).
-  3. Plan de auditoría por entidad  ¿a qué entidades voy? (unidad: la entidad, desviación observada; drill-down
-                                    Colombia › región › departamento › entidad › contrato).
-  4. Expediente del contrato ...... ¿qué pasa con este contrato y por qué tiene ese riesgo?
+  1. Revisión ..... tengo k cupos: ¿qué contratos reviso? (cola de elegibles, riesgo estimado al firmar).
+  2. Expediente ... ¿por qué quedó en la lista y qué pasó después? (al firmar | después de la firma; contratista).
+  3. Territorios .. ¿dónde y en qué entidades se concentra? (desviación observada; drill-down
+                    Colombia › región › departamento › entidad › contrato).
+  4. Evidencia .... ¿sirve priorizar así? (prueba 2024 con desenlace conocido, frente al azar y a una regla).
 La evaluación del modelo (para quien califica el trabajo, no para el auditor) queda oculta: se abre con el
 engranaje del encabezado o con ?vista=tecnica. Es separación de uso, no de seguridad.
 """
@@ -17,7 +17,7 @@ st.set_page_config(page_title="Señal Temprana", page_icon=":material/radar:", l
 import base  # noqa: E402
 import auditor  # noqa: E402
 import tecnico  # noqa: E402
-from base import AYUDA_ALERTAS, AYUDA_NIVEL, AYUDA_RIESGO, MARCA, TENUE, TINTA_2, fecha, fecha_hora, get_opcional, pct, tasa_habitual  # noqa: E402
+from base import AYUDA_ALERTAS, AYUDA_NIVEL, AYUDA_RIESGO, MARCA, TENUE, TINTA, TINTA_2, fecha, fecha_hora, get_opcional, pct, tasa_habitual  # noqa: E402
 
 st.markdown(f"""
 <style>
@@ -36,6 +36,13 @@ st.markdown(f"""
   .st-key-barra_filtros [data-testid="stBaseButton-secondary"] {{border-radius: 999px; min-height: 2rem; padding: 0 .8rem;
       font-size: .82rem; background: #ffffff;}}
   [data-testid="stPlotlyChart"], [data-testid="stDeckGlJsonChart"] {{background: #ffffff; border-radius: .5rem;}}
+  [class*="st-key-tarjeta_"] {{background: #ffffff; gap: .1rem;}}
+  .t-et {{font-size: .875rem; color: {TINTA};}}
+  .t-val {{font-size: 2.1rem; font-weight: 600; line-height: 1.15; color: {TINTA};}}
+  .t-nota {{font-size: .85rem; color: {TINTA_2}; margin-top: .25rem;}}
+  .bajada {{font-size: .95rem; color: {TINTA_2}; margin: -.2rem 0 .8rem;}}
+  .columna {{font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: {MARCA};
+      border-bottom: 2px solid {MARCA}; padding-bottom: .3rem; margin-bottom: .6rem;}}
 </style>""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------- páginas
@@ -43,10 +50,10 @@ if "vista_tecnica" not in st.session_state:
     st.session_state["vista_tecnica"] = st.query_params.get("vista") == "tecnica"
 
 AUDITOR = [
-    st.Page(auditor.panorama, title="Panorama", icon=":material/dashboard:", url_path="panorama", default=True),
-    st.Page(auditor.alertas, title="Alertas", icon=":material/notifications_active:", url_path="alertas"),
-    st.Page(auditor.plan, title="Entidades", icon=":material/account_balance:", url_path="entidades"),
+    st.Page(auditor.revision, title="Revisión", icon=":material/checklist:", url_path="revision", default=True),
     st.Page(auditor.expediente, title="Expediente", icon=":material/description:", url_path="expediente"),
+    st.Page(auditor.plan, title="Territorios", icon=":material/map:", url_path="territorios"),
+    st.Page(auditor.evidencia, title="Evidencia", icon=":material/verified:", url_path="resultados"),
 ]
 TECNICO = [
     st.Page(tecnico.evidencia, title="Evidencia del problema", icon=":material/insights:", url_path="evidencia"),
@@ -58,7 +65,7 @@ TECNICO = [
     st.Page(tecnico.costo_beneficio, title="Costo-beneficio", icon=":material/balance:", url_path="costo-beneficio"),
     st.Page(tecnico.datos_arquitectura, title="Datos y arquitectura", icon=":material/schema:", url_path="arquitectura"),
 ]
-base.PAGINAS.update(panorama=AUDITOR[0], alertas=AUDITOR[1], plan=AUDITOR[2], expediente=AUDITOR[3])
+base.PAGINAS.update(revision=AUDITOR[0], expediente=AUDITOR[1], plan=AUDITOR[2], evidencia=AUDITOR[3])
 paginas = {"": AUDITOR}
 if st.session_state["vista_tecnica"]:
     paginas["Evaluación del modelo"] = TECNICO
