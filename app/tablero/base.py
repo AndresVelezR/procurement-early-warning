@@ -63,7 +63,7 @@ pio.templates.default = "plotly_white+senal"
 
 
 # ---------------------------------------------------------------------- acceso a la API
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)   # los datos cambian dos veces al día: 30 min basta
 def get(ruta, **params):
     r = requests.get(f"{API}{ruta}", params={k: v for k, v in params.items() if v not in (None, "Todos", "Todas")},
                      timeout=60)

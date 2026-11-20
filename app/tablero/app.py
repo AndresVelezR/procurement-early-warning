@@ -74,7 +74,7 @@ except (TypeError, ValueError):
 if horas is None:
     frescura, clase = "Sin dato de actualización", "frescura"
 else:
-    hace = f"hace {max(int(horas), 0)} h" if horas < 48 else f"hace {int(horas // 24)} días"
+    hace = "hace menos de 1 h" if horas < 1 else f"hace {int(horas)} h" if horas < 48 else f"hace {int(horas // 24)} días"
     frescura, clase = (f"Actualizado {hace}", "frescura") if horas <= 30 else (f"Atrasado: actualizado {hace}",
                                                                                "frescura atraso")
 

@@ -110,23 +110,55 @@ def panorama():
     v = _filtros(["region", "tipo", "modalidad"])
     q = dict(tipo=v["tipo"], modalidad=v["modalidad"], deps=v["deps"])
     b7 = get("/bandeja", dias=7, limite=1, **q)["resumen"]
+    b14 = get("/bandeja", dias=14, limite=1, **q)["resumen"]
     t = pd.DataFrame(get("/territorio", tipo=v["tipo"], modalidad=v["modalidad"]))
     if v["deps"] and not t.empty:
         t = t[t["departamento"].isin(v["deps"].split("|"))]
+
+    # Titular de la página: el hallazgo de la semana, calculado (cambia con los filtros).
+    n7, a7 = b7["firmados"], b7["riesgo_alto"]
+    n_ant = b14["firmados"] - n7
+    if n7:
+        titulo(f"{num(a7)} de los {num(n7)} contratos que llegaron esta semana tienen riesgo alto",
+               f"Riesgo alto: 50 % o más de probabilidad de terminar con adición o prórroga. {AYUDA_RIESGO}")
+    else:
+        titulo("Esta semana no llegaron contratos con estos filtros")
     k = st.columns(3)
     k[0].metric("Alertas abiertas", num(t["alertas_vigentes"].sum() if not t.empty else 0), border=True,
                 help=AYUDA_ALERTAS)
-    k[1].metric("Contratos nuevos · 7 días", num(b7["firmados"]), border=True,
+    k[1].metric("Contratos nuevos · 7 días", num(n7), border=True, delta_color="off",
+                delta=(f"{'+' if n7 >= n_ant else '−'}{num(abs(n7 - n_ant))} frente a la semana anterior" if n_ant > 0
+                       else None),
                 help="Contratos que el sistema encontró publicados en SECOP II en los últimos 7 días.")
-    k[2].metric("Adiciones sobre el tope legal", num(t["excede_tope"].sum() if not t.empty else 0), border=True,
-                help=AYUDA_TOPE)
-    st.markdown("#### Revisar primero")
+    k[2].metric("Sobre el tope legal · desde 2021", num(t["excede_tope"].sum() if not t.empty else 0), border=True,
+                help="Contratos firmados desde 2021 cuyas adiciones en valor superan el 50 % del valor inicial. "
+                     + AYUDA_TOPE)
+
     top = get("/ranking", estado="abierto", limite=10, **q)
-    if top:
-        tabla_contratos(preparar(pd.DataFrame(top)), "atencion",
-                        cortas=["riesgo_pct", "nombre_entidad", "tipo_de_contrato", "departamento", "valor_inicial_m"])
-    else:
-        st.info("No hay alertas abiertas con estos filtros.", icon=":material/check_circle:")
+    if not top:
+        titulo("Ninguna alerta abierta con estos filtros")
+        return
+    d = preparar(pd.DataFrame(top))
+    titulo(_titular_urgentes(d), "Las 10 alertas abiertas de mayor riesgo: contratos en ejecución con riesgo alto y "
+                                 "todavía sin adición ni prórroga, cuando una revisión aún llega a tiempo. Un clic en "
+                                 "una fila abre el expediente.")
+    cortas = ["riesgo_pct", "nombre_entidad"] + [c for c in ("tipo_de_contrato", "departamento")
+                                                 if d[c].nunique() > 1] + ["valor_inicial_m"]
+    tabla_contratos(d, "atencion", cortas=cortas)
+
+
+def _titular_urgentes(d):
+    """«Las 10 alertas más urgentes: 10 de interventoría, 7 en Bogotá». Solo nombra lo que se repite."""
+    partes = []
+    for col, prep in (("tipo_de_contrato", "de"), ("departamento", "en")):
+        moda = d[col].mode()
+        if len(moda):
+            n = int((d[col] == moda.iloc[0]).sum())
+            if n >= len(d) / 2:
+                nombre = moda.iloc[0] if col == "departamento" else moda.iloc[0].lower()
+                partes.append(f"{n} {prep} {nombre.replace('Distrito Capital de ', '')}")
+    cab = f"Las {len(d)} alertas más urgentes"
+    return f"{cab}: {', '.join(partes)}" if partes else f"{cab}, de mayor a menor riesgo"
 
 
 def _ventana(q):
@@ -191,17 +223,43 @@ def alertas():
         return
     izq, der = st.columns([1, 1.3], gap="large")
     with izq:
-        st.markdown(f"#### {num(len(df))} contratos nuevos")
+        titulo(_titular_riesgo_valor(df), "Cada punto es un contrato que llegó en la ventana elegida. Arriba de la línea, "
+                                          "riesgo alto (50 % o más). Arrastre sobre el gráfico para filtrar la lista.")
         sel = _riesgo_valor(df)
     with der:
         t = df[df["id_contrato"].isin(sel)] if sel else df
-        st.markdown(f"#### {'Seleccionados' if sel else 'Para revisar'} · {num(len(t))}")
-        tabla_contratos(t, "alertas", alto=440,
-                        cortas=["riesgo_pct", "nivel", "nombre_entidad", "valor_inicial_m", "que_paso"])
+        t = t.sort_values("riesgo", ascending=False)
+        if sel:
+            titulo(f"{num(len(t))} contratos seleccionados en el gráfico")
+        else:
+            p = t.iloc[0]
+            titulo(f"El de mayor riesgo: {_corto(p['nombre_entidad'])} ({pct_riesgo(p['riesgo'])})",
+                   "Ordenados de mayor a menor riesgo. Un clic en una fila abre el expediente.")
+        tabla_contratos(t, "alertas", alto=440, cortas=["riesgo_pct", "nivel", "nombre_entidad", "valor_inicial_m"])
+
+
+def _corto(nombre, n=38):
+    return textwrap.shorten(str(nombre), n, placeholder="…")
+
+
+def _titular_riesgo_valor(df):
+    """Cuántos tienen riesgo alto y, si el riesgo crece con el valor, dice que se concentra en los grandes."""
+    n, alto = len(df), int((df["nivel"] == "Alto").sum())
+    base = (f"{num(alto)} de {num(n)} contratos nuevos tienen riesgo alto" if alto
+            else f"Ninguno de los {num(n)} contratos nuevos tiene riesgo alto")
+    d = df[pd.to_numeric(df["valor_inicial"], errors="coerce") > 0]
+    if alto and len(d) >= 30:
+        rho = pd.to_numeric(d["riesgo"]).rank().corr(pd.to_numeric(d["valor_inicial"]).rank())
+        if rho >= 0.25:
+            return base + ", sobre todo los de mayor valor"
+        if rho <= -0.25:
+            return base + ", sobre todo los de menor valor"
+    return base
 
 
 def _riesgo_valor(df):
-    """Riesgo contra valor inicial (escala logarítmica). Arrastrar sobre el gráfico filtra la lista."""
+    """Riesgo contra valor inicial (escala logarítmica). Solo el riesgo alto lleva color (el nivel ya lo dice el eje
+    vertical: colorear los tres niveles repetiría la misma información). Arrastrar sobre el gráfico filtra la lista."""
     d = df[pd.to_numeric(df["valor_inicial"], errors="coerce") > 0].copy()
     if d.empty:
         return []
@@ -209,21 +267,26 @@ def _riesgo_valor(df):
     fig = go.Figure()
     ids = {}
     tipo_traza = go.Scattergl if len(d) > 3000 else go.Scatter
-    for i, niv in enumerate(NIVELES[::-1]):
-        s_ = d[d["nivel"] == niv]
+    grupos = ((d["nivel"] != "Alto", GRIS, 0.55), (d["nivel"] == "Alto", NIVEL_COLOR["Alto"], 0.9))
+    for i, (mask, color, opac) in enumerate(grupos):
+        s_ = d[mask]
         ids[i] = s_["id_contrato"].tolist()
         fig.add_trace(tipo_traza(
-            x=s_["valor_inicial"], y=s_["r"], mode="markers", name=niv,
-            marker=dict(color=NIVEL_COLOR[niv], size=9, opacity=0.85, line=dict(color="white", width=1)),
+            x=s_["valor_inicial"], y=s_["r"], mode="markers", showlegend=False,
+            marker=dict(color=color, size=9, opacity=opac, line=dict(color="white", width=1)),
             customdata=np.c_[s_["nombre_entidad"], s_["tipo_de_contrato"], s_["valor_inicial"] / 1e6],
             hovertemplate="<b>%{customdata[0]}</b><br>%{customdata[1]}<br>$ %{customdata[2]:,.0f} M · riesgo "
                           "%{y:.0%}<extra></extra>"))
-    fig.add_hline(y=0.5, line_dash="dot", line_color=GRIS)
+    fig.add_hline(y=0.5, line_dash="dot", line_color=GRIS_OSC, annotation_text="Riesgo alto: 50 % o más",
+                  annotation_position="top left", annotation_font=dict(size=11, color=TINTA_2))
+    p = d.loc[d["r"].idxmax()]
+    fig.add_annotation(x=math.log10(p["valor_inicial"]), y=p["r"], text=_corto(p["nombre_entidad"], 28), showarrow=True,
+                       arrowhead=0, arrowcolor=GRIS_OSC, ax=0, ay=-22, font=dict(size=11, color=TINTA))
     marcas = [10 ** e for e in range(5, 13)]
-    fig.update_layout(height=440, dragmode="select", legend=dict(traceorder="reversed"),
+    fig.update_layout(height=440, dragmode="select", margin=dict(t=30),
                       xaxis=dict(type="log", title="Valor inicial", tickvals=marcas, showgrid=False,
                                  ticktext=["0,1 M", "1 M", "10 M", "100 M", "1.000 M", "10.000 M", "100.000 M", "1 B"]),
-                      yaxis=dict(title="Riesgo", tickformat=".0%", range=[0, 1.02]))
+                      yaxis=dict(title="Riesgo al firmar", tickformat=".0%", range=[0, 1.08]))
     ev = grafico(fig, clave="g_dispersion", seleccion=("points", "box", "lasso"))
     puntos = (ev or {}).get("selection", {}).get("points", []) if ev else []
     sel = []
@@ -475,30 +538,42 @@ def _clic_tabla_ent():
         st.session_state["f_entidad"] = orden[filas[0]]
 
 
+AYUDA_DE_MAS = ("Contratos terminados con adición o prórroga por encima de los que tendría si se desviara como el país. "
+                "Combina tasa y tamaño: es lo que una auditoría a esa entidad puede encontrar de más. Negativo = se "
+                "desvía menos que el país.")
+
+
 def _tabla_entidades(e):
-    t = e.sort_values(["alertas_abiertas", "tasa_observada"], ascending=False).reset_index(drop=True)
+    """Ordenada por desviaciones de más (no por alertas: contar alertas pone siempre primero a las más grandes)."""
+    t = e.sort_values(["de_mas", "alertas_abiertas"], ascending=False).reset_index(drop=True)
     st.session_state["_orden_entidades"] = t["nit_entidad"].tolist()
     st.session_state["_nombres_entidades"] = dict(zip(t["nit_entidad"], t["nombre_entidad"]))
     v = pd.DataFrame({"Entidad": t["nombre_entidad"], "Departamento": t["departamento"],
-                      "Desviación": 100 * t["tasa_observada"], "Alertas abiertas": t["alertas_abiertas"],
-                      "Señal": t["senal"].where(t["senal"].isin(["Muy alta", "Alta"]), "")})
-
-    def color(s_):
-        c = COLOR_SENAL.get(s_)
-        return f"background-color: {c}; color: {'#ffffff' if s_ == 'Muy alta' else TINTA}; font-weight: 600" if c else ""
-    st.dataframe(v.style.map(color, subset=["Señal"]), hide_index=True, width="stretch", height=500,
+                      "Desviación": 100 * t["tasa_observada"], "De más": t["de_mas"].round(),
+                      "Alertas abiertas": t["alertas_abiertas"]})
+    st.dataframe(v, hide_index=True, width="stretch", height=500,
                  key="tabla_entidades", on_select=_clic_tabla_ent, selection_mode="single-row",
                  column_config={
                      "Entidad": st.column_config.TextColumn(width="medium"),
                      "Departamento": st.column_config.TextColumn(width="small"),
+                     "De más": st.column_config.NumberColumn(format="%+d", width="small", help=AYUDA_DE_MAS),
                      "Alertas abiertas": st.column_config.NumberColumn("Alertas", format="%d", width="small",
                                                                        help=AYUDA_ALERTAS),
                      "Desviación": st.column_config.ProgressColumn(format="%.0f %%", width="small", min_value=0, max_value=100,
                                                                    help="De sus contratos terminados, los que tuvieron "
                                                                         "adición o prórroga."),
-                     "Señal": st.column_config.TextColumn(width="small", help="Se desvía más de lo esperable para su "
-                                                                              "número de contratos (límites del 95 % y 99,8 %)."),
                  })
+
+
+def _titular_mapa(terr, p0, dep):
+    t = terr[terr["departamento"].isin(region_de()) & (terr["terminados"].fillna(0) >= MIN_TERMINADOS)]
+    if dep != "Todos" and dep in set(t["departamento"]):
+        r = t.set_index("departamento").loc[dep, "tasa_observada"]
+        return f"{dep}: {pct(r)} de desviación frente a {pct(p0)} del país"
+    if t.empty:
+        return f"Desviación por departamento · país {pct(p0)}"
+    m = t.loc[t["tasa_observada"].idxmax()]
+    return f"{m['departamento']} es el que más se desvía: {pct(m['tasa_observada'])} frente a {pct(p0)} del país"
 
 
 def plan():
@@ -514,6 +589,7 @@ def plan():
     if not e.empty:
         e = e[e["terminados"] >= 5].copy()
         e["senal"] = [_senal(r, n, p0) for r, n in zip(e["tasa_observada"], e["terminados"])]
+        e["de_mas"] = e["desviados_terminados"] - p0 * e["terminados"]
     nit = st.session_state.get("f_entidad")
     if nit and (e.empty or nit not in set(e["nit_entidad"])):
         nit = None
@@ -521,13 +597,20 @@ def plan():
 
     izq, der = st.columns([1, 1.15], gap="large")
     with izq:
-        st.markdown(f"#### Desviación por departamento · país {pct(p0)}")
+        titulo(_titular_mapa(terr, p0, v["dep"]),
+               "Tasa de desviación observada de los contratos ya terminados, comparada con el país. Naranja: más que el "
+               f"país; azul: menos; gris: menos de {MIN_TERMINADOS} terminados. Un clic en un departamento filtra la "
+               "lista de entidades.")
         _mapa(terr, p0, v["reg"], v["dep"])
     with der:
-        st.markdown(f"#### Entidades · {num(len(e))}")
         if e.empty:
-            st.info("Ninguna entidad con al menos 10 contratos en este alcance.")
+            titulo("Ninguna entidad con al menos 10 contratos en este alcance")
         else:
+            m = e.loc[e["de_mas"].idxmax()]
+            titulo(f"{_corto(m['nombre_entidad'], 34)}: {num(m['de_mas'])} desviaciones más de lo esperable"
+                   if m["de_mas"] > 0 else "Ninguna entidad se desvía más que el país",
+                   f"{num(len(e))} entidades con al menos 10 contratos. {AYUDA_DE_MAS} Un clic en una fila muestra "
+                   "sus contratos abajo.")
             _tabla_entidades(e)
     if nit:
         _entidad(nit, e[e["nit_entidad"] == nit].iloc[0], p0)
@@ -591,7 +674,11 @@ def _entidad(nit, fila, p0):
                       yaxis=dict(type="category", categoryorder="array", categoryarray=c["etq"].tolist()[::-1],
                                  automargin=True, title=None))
     n_vig, n_al = len(vig), int(((vig["riesgo"] >= 0.5) & ~vig["ya_desviado"].astype(bool)).sum())
-    st.markdown(f"#### Contratos · {num(n_vig)} en ejecución, {num(n_al)} con alerta abierta")
+    titulo(f"{num(n_al)} de sus {num(n_vig)} contratos en ejecución tienen alerta abierta" if n_vig
+           else "No tiene contratos en ejecución",
+           "Sus contratos en el tiempo, de la firma al fin pactado (los en ejecución primero). Color: nivel de riesgo al "
+           "firmar; rayado: prórroga; rombo: primera adición en valor (rojo si pasa el tope legal). Un clic en una "
+           "barra abre el expediente.")
     ev = grafico(fig, clave=f"g_linea_{nit}")
     puntos = (ev or {}).get("selection", {}).get("points", []) if ev else []
     if puntos:
@@ -742,7 +829,36 @@ def _factores(contrib, variables, nombres, crudo, riesgo, k=5):
     fig.update_layout(height=60 + 46 * len(top), showlegend=False, margin=dict(t=10, r=40),
                       xaxis=dict(visible=False, range=[min(0, top.min()) * 1.35 - 0.001, max(0, top.max()) + lim * 0.3]),
                       yaxis=dict(automargin=True, title=None, showgrid=False))
-    return fig
+    v0, x0 = top.index[-1], float(top.iloc[-1])           # el de mayor efecto (la barra de arriba)
+    texto = (f"Lo que más {'sube' if x0 > 0 else 'baja'} su riesgo: {nombres.get(v0, v0).lower()} "
+             f"({'+' if x0 >= 0 else '−'}{num(abs(x0) * 100)} pp)")
+    return fig, texto
+
+
+def _titular_ejecucion(va):
+    partes = []
+    p_val = va.get("pct_valor_smmlv") if not vacio(va.get("pct_valor_smmlv")) else va.get("pct_valor")
+    if va["con_adicion"] and va["comparable"] and not vacio(p_val):
+        sobre = (va.get("tope") or {}).get("estado") in ("excede", "posible_exceso")
+        partes.append(f"adicionó {pct(p_val)} del valor" + (", sobre el tope legal" if sobre else ""))
+    dias, plazo = va.get("dias_prorroga") or 0, va.get("plazo_inicial_dias")
+    if dias:
+        partes.append(f"se prorrogó {num(dias)} días" + (f" ({pct(dias / plazo)} del plazo)" if plazo else ""))
+    return ("Ya " + " y ".join(partes)) if partes else "Ejecución frente a lo pactado"
+
+
+def _titular_historial(variables, habitual):
+    def lado(pref):
+        t_ = variables.get(f"{pref}_tasa_hist")
+        if vacio(t_):
+            return "sin historial"
+        return "por encima de lo habitual" if t_ > habitual + 0.02 else (
+            "por debajo de lo habitual" if t_ < habitual - 0.02 else "como lo habitual")
+
+    e_, p_ = lado("ent"), lado("prov")
+    if e_ == p_:
+        return f"Entidad y contratista: historial {e_}"
+    return f"Historial: entidad {e_}, contratista {p_}"
 
 
 def _simulador(variables, clave):
@@ -814,17 +930,21 @@ def _mostrar(idc, vivo=None):
     nombres = {x["variable"]: x["nombre"] for x in get("/importancia")}
     izq, der = st.columns([1.2, 1], gap="large")
     with izq:
-        fig = _factores(contrib, variables, nombres, crudo, riesgo)
-        if fig is not None:
-            st.markdown("#### Qué pesa en su riesgo", help="Las características que más suben (naranja) o bajan (azul) "
-                        "el riesgo de este contrato según el modelo. Muestran asociación, no causa.")
+        res = _factores(contrib, variables, nombres, crudo, riesgo)
+        if res is not None:
+            fig, texto = res
+            titulo(texto, "Las 5 características que más suben (naranja) o bajan (azul) el riesgo de este contrato según "
+                          "el modelo, en puntos porcentuales. Muestran asociación, no causa.")
             grafico(fig)
     with der:
         if va["con_adicion"] or va.get("dias_prorroga"):
-            st.markdown("#### Ejecución frente a lo pactado")
+            titulo(_titular_ejecucion(va), "Valor y plazo de hoy frente a lo pactado al firmar. La marca roja es el tope "
+                                           "legal de las adiciones en valor (150 % del valor inicial).")
             _ejecucion(va, c, tipo)
         habitual = tasa_habitual()
-        st.markdown("#### Historial antes de firmar")
+        titulo(_titular_historial(variables, habitual),
+               "Parte de los contratos anteriores a esta firma que terminó con adición o prórroga, para la entidad y "
+               f"para el contratista. Lo habitual: {pct(habitual)}.")
         h = st.columns(2)
         for col, pref, nombre in ((h[0], "ent", "Entidad"), (h[1], "prov", "Contratista")):
             tasa = variables.get(f"{pref}_tasa_hist")

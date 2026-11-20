@@ -272,7 +272,7 @@ def entidades(limite: int = Query(50, le=1000), min_contratos: int = 20, anio: O
     where, p = _filtros_sql(anio, tipo, departamento, False)
     where, p = _extra(where, p, modalidad, desde, hasta, deps)
     return consulta(f"""
-        SELECT nit_entidad, max(nombre_entidad) AS nombre_entidad,
+        SELECT nit_entidad, mode() WITHIN GROUP (ORDER BY nombre_entidad) AS nombre_entidad,   -- el más usado con ese NIT
                mode() WITHIN GROUP (ORDER BY departamento) AS departamento,   -- el más frecuente, no el último alfabético
                count(*) AS contratos, avg(riesgo) AS riesgo_medio,
                count(*) FILTER (WHERE censurado = 0) AS terminados,
