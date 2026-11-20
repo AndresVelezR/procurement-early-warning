@@ -43,6 +43,7 @@ PREDICCION = "#00847E"                                # turquesa: todo lo que es
 OBSERVADO = TINTA                                     # tinta: lo que pasó de verdad (SECOP II después de la firma)
 AMBAR, AMBAR_TEXTO, AMBAR_FONDO = "#c98a00", "#8a5a00", "#fff4dc"   # alerta definida (texto 5,4:1 sobre su fondo)
 AZUL, GRIS_OSC, GRIS, GRIS_CLARO = "#2a78d6", "#52606d", "#9aa5b1", "#cdd5dc"
+FONDO_ELEGIDA = "#d9efed"          # fila elegida en las tablas: turquesa muy claro, texto en tinta legible
 ROJO = AMBAR_TEXTO                                    # compatibilidad: las alertas ya no van en rojo sino en ámbar
 NARANJAS = ["#f0a06a", "#e0703c", "#bb4a1f", "#7f2a0e"]
 # Nivel de probabilidad: rampa ordinal turquesa de un tono (validada: monótona, pasos visibles, el más claro 2,1:1).
@@ -301,6 +302,20 @@ def dona(partes, titulo, centro, alto=300):
     return fig
 
 
+def porcentajes_enteros(valores):
+    """Porcentajes enteros que suman exactamente 100 (método del mayor residuo). Evita el 13 + 18 + 70 = 101 % de
+    redondear cada parte por separado, y que el título y el gráfico citen cifras distintas para la misma parte."""
+    total = sum(valores)
+    if not total:
+        return [0] * len(valores)
+    exactos = [100 * v / total for v in valores]
+    base_ = [int(e) for e in exactos]
+    faltan = 100 - sum(base_)
+    for i in sorted(range(len(valores)), key=lambda i: exactos[i] - base_[i], reverse=True)[:faltan]:
+        base_[i] += 1
+    return base_
+
+
 def circular_o_barras(partes, clave, unidad="contratos", alto=300):
     """Una parte de un todo, en circular o en barras horizontales equivalentes (mismos datos, colores y orden).
     partes = [(nombre, cantidad, color, color_del_texto)]. Las categorías deben ser EXCLUYENTES y sumar el total:
@@ -309,14 +324,16 @@ def circular_o_barras(partes, clave, unidad="contratos", alto=300):
     forma = filtro("segmented_control", "Forma del gráfico", f"forma_{clave}", ["Circular", "Barras"], "Circular",
                    label_visibility="collapsed", help="Los mismos datos en otra forma.") or "Circular"
     nombres, valores = [x[0] for x in partes], [x[1] for x in partes]
-    textos = [f"{num(v)} ({pct(v / total) if total else '—'})" for v in valores]
+    # Un solo redondeo para las dos formas y para quien cite la cifra: enteros que suman 100 (porcentajes_enteros).
+    pcts = porcentajes_enteros(valores)
+    textos = [f"{num(v)} ({p_} %)" if total else num(v) for v, p_ in zip(valores, pcts)]
     if forma == "Circular":
         fig = go.Figure(go.Pie(
             labels=nombres, values=valores, sort=False, direction="clockwise", hole=0,
             marker=dict(colors=[x[2] for x in partes], line=dict(color="white", width=2)),
-            texttemplate="%{percent:.0%}", textposition="inside", insidetextorientation="horizontal",
-            insidetextfont=dict(color=[x[3] for x in partes], size=14),
-            hovertemplate="%{label}: %{value:,.0f} " + unidad + " (%{percent:.0%})<extra></extra>"))
+            text=[f"{p_} %" for p_ in pcts], customdata=textos, texttemplate="%{text}", textposition="inside",
+            insidetextorientation="horizontal", insidetextfont=dict(color=[x[3] for x in partes], size=14),
+            hovertemplate="%{label}: %{customdata} " + unidad + "<extra></extra>"))
         fig.update_layout(height=alto, margin=dict(t=10, b=10, l=10, r=10),
                           legend=dict(orientation="v", y=0.5, x=1.02, yanchor="middle", traceorder="normal"))
     else:
@@ -473,8 +490,9 @@ def config_columnas():
     }
 
 
-def _estilo_tabla(df):
-    """Etiquetas de color: nivel con la rampa de riesgo y «qué ha pasado» en rojo si pasa el tope legal."""
+def _estilo_tabla(df, fila_resaltada=None):
+    """Etiquetas de color: nivel con la rampa de riesgo y «qué ha pasado» en rojo si pasa el tope legal. La fila
+    elegida (fila_resaltada = posición) va con fondo turquesa claro: sigue marcada al volver del expediente."""
     def color_nivel(v):
         return (f"background-color: {NIVEL_COLOR[v]}; color: {NIVEL_TEXTO[v]}; font-weight: 600"
                 if v in NIVEL_COLOR else "")
@@ -492,6 +510,9 @@ def _estilo_tabla(df):
         s = s.map(color_nivel, subset=["nivel"])
     if "que_paso" in df:
         s = s.map(color_estado, subset=["que_paso"])
+    if fila_resaltada is not None:
+        s = s.apply(lambda r: [f"background-color: {FONDO_ELEGIDA}"] * len(r) if r.name == fila_resaltada
+                    else [""] * len(r), axis=1)
     return s
 
 
@@ -501,11 +522,16 @@ TODAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_act
          "motivo_2", "motivo_3", "id_contrato"]
 
 
-def tabla_contratos(df, clave, cortas=CORTAS, alto=None, al_elegir="expediente", **_):
+def tabla_contratos(df, clave, cortas=CORTAS, alto=None, al_elegir="expediente", todas=None, resaltar=None,
+                    destino=None, **_):
     """Tabla corta con etiquetas de color y un interruptor «Ver todas las columnas».
-    al_elegir="expediente": seleccionar una fila abre su expediente; "devolver": devuelve el ID elegido (o None)."""
-    todas = st.toggle("Ver todas las columnas", key=f"todas_{clave}",
-                      help="Muestra todas las columnas disponibles de estos contratos (desplace la tabla a la derecha).")
+    al_elegir="expediente": seleccionar una fila abre su expediente; "devolver": devuelve el ID elegido (o None).
+    Con `destino`, la elección se guarda en st.session_state[destino] solo cuando el usuario cambia la selección
+    (callback): así un cambio de datos no reasigna la fila elegida. `resaltar` = ID a marcar. `todas` = el valor del
+    interruptor si quien llama lo pone en su propia barra de controles."""
+    if todas is None:
+        todas = interruptor("Ver todas las columnas", f"todas_{clave}",
+                            help="Muestra todas las columnas disponibles de estos contratos (desplace la tabla a la derecha).")
     cols = [c for c in (([x for x in cortas if x not in TODAS] + TODAS) if todas else cortas) if c in df]
     vista, config = df[cols].reset_index(drop=True), config_columnas()
     for c in ("valor_inicial_m", "valor_actual_m"):
@@ -514,8 +540,17 @@ def tabla_contratos(df, clave, cortas=CORTAS, alto=None, al_elegir="expediente",
         if c in vista:
             vista[c] = vista[c].map(lambda v: "—" if pd.isna(v) else f"{v:,.0f}".replace(",", "."))
             config[c] = st.column_config.TextColumn(config[c]["label"], help=config[c]["help"])
-    ev = st.dataframe(_estilo_tabla(vista), column_config=config, hide_index=True,
-                      width="stretch", on_select="rerun", selection_mode="single-row", key=f"tabla_{clave}",
+    ids = df["id_contrato"].tolist() if "id_contrato" in df else []
+    on_select = "rerun"
+    if destino:
+        def elegir():
+            filas_ = st.session_state[f"tabla_{clave}"]["selection"]["rows"]
+            if filas_:
+                st.session_state[destino] = ids[filas_[0]]
+        on_select = elegir
+    fila = ids.index(resaltar) if resaltar in ids else None
+    ev = st.dataframe(_estilo_tabla(vista, fila), column_config=config, hide_index=True,
+                      width="stretch", on_select=on_select, selection_mode="single-row", key=f"tabla_{clave}",
                       height=alto or min(38 + 35 * max(len(df), 1), 420))
     filas = ev["selection"]["rows"]
     if al_elegir == "devolver":
@@ -557,6 +592,86 @@ def filtro(control, etiqueta, clave, opciones=None, defecto=None, contenedor=st,
     puestos.discard(clave)
     return getattr(contenedor, control)(etiqueta, opciones, key=f"w_{clave}", on_change=guardar, **kw) \
         if opciones is not None else getattr(contenedor, control)(etiqueta, key=f"w_{clave}", on_change=guardar, **kw)
+
+
+def interruptor(etiqueta, clave, defecto=False, **kw):
+    """st.toggle que conserva su valor al ir a otra página y volver (Streamlit borra el estado de los widgets que no
+    se dibujan; el valor se guarda aparte en f_<clave>, como los filtros)."""
+    def guardar():
+        st.session_state[f"f_{clave}"] = st.session_state[f"w_{clave}"]
+    if f"w_{clave}" not in st.session_state:
+        kw["value"] = st.session_state.get(f"f_{clave}", defecto)
+    return st.toggle(etiqueta, key=f"w_{clave}", on_change=guardar, **kw)
+
+
+def separador_arrastrable(clave, inicial=70, minimo=45, maximo=85):
+    """Convierte las dos columnas del contenedor st.container(key=clave) en una división con separador arrastrable
+    (ratón, tacto o flechas del teclado; doble clic vuelve al inicial). Solo en pantallas de 641 px o más: en móvil
+    Streamlit apila las columnas y la ficha queda debajo. El ancho elegido se recuerda en el navegador.
+    Streamlit no trae un divisor redimensionable: un componente HTML (iframe del mismo origen) agrega el separador
+    a la página y una regla CSS con una variable fija el ancho, así sobrevive a cada recarga de la página."""
+    import streamlit.components.v1 as componentes
+    with st.container(key=f"js_{clave}"):
+        componentes.html(f"""<script>
+(() => {{
+  const doc = window.parent.document, raiz = doc.documentElement, VAR = "--split-{clave}", MEM = "split-{clave}";
+  const fijar = (p) => {{ p = Math.round(Math.max({minimo}, Math.min({maximo}, p)) * 10) / 10;
+                          raiz.style.setProperty(VAR, p + "%");
+                          try {{ window.parent.localStorage.setItem(MEM, p); }} catch (e) {{}} return p; }};
+  let ini = {inicial};
+  try {{ const g = parseFloat(window.parent.localStorage.getItem(MEM)); if (g) ini = g; }} catch (e) {{}}
+  if (!raiz.style.getPropertyValue(VAR)) fijar(ini);
+  if (!doc.getElementById("css-{clave}")) {{
+    const st_ = doc.createElement("style"); st_.id = "css-{clave}";
+    st_.textContent = `
+      @media (min-width: 641px) {{
+        .st-key-{clave} > div > [data-testid="stHorizontalBlock"], .st-key-{clave} > [data-testid="stHorizontalBlock"] {{
+          gap: 0 !important; flex-wrap: nowrap !important; }}
+        .st-key-{clave} [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:first-of-type {{
+          flex: 0 0 calc(var({{VAR}}, {inicial}%) - 9px) !important; width: auto !important; min-width: 0 !important; }}
+        .st-key-{clave} [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:last-of-type {{
+          flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; }}
+      }}
+      .divisor-split {{ flex: 0 0 18px; align-self: stretch; cursor: col-resize; display: flex; justify-content: center;
+        touch-action: none; outline: none; }}
+      .divisor-split::before {{ content: ""; width: 4px; border-radius: 4px; background: #dde1e5; margin: 4px 0;
+        transition: background .15s; }}
+      .divisor-split:hover::before, .divisor-split:focus-visible::before, .divisor-split.activo::before {{
+        background: {PREDICCION}; }}
+      @media (max-width: 640px) {{ .divisor-split {{ display: none; }} }}`.replaceAll("{{VAR}}", VAR);
+    doc.head.appendChild(st_);
+  }}
+  const montar = () => {{
+    const cont = doc.querySelector(".st-key-{clave}");
+    const fila = cont && cont.querySelector('[data-testid="stHorizontalBlock"]');
+    if (!fila || fila.querySelector(":scope > .divisor-split")) return;
+    const cols = fila.querySelectorAll(':scope > [data-testid="stColumn"]');
+    if (cols.length < 2) return;
+    const d = doc.createElement("div");
+    d.className = "divisor-split"; d.tabIndex = 0; d.setAttribute("role", "separator");
+    d.setAttribute("aria-orientation", "vertical");
+    d.setAttribute("aria-label", "Arrastre para cambiar el ancho de la tabla y de la ficha");
+    d.title = "Arrastre para cambiar el ancho · doble clic: 70/30";
+    const actual = () => parseFloat(raiz.style.getPropertyValue(VAR)) || {inicial};
+    const valor = () => d.setAttribute("aria-valuenow", Math.round(actual()));
+    valor();
+    d.addEventListener("pointerdown", (e) => {{
+      e.preventDefault(); d.setPointerCapture(e.pointerId); d.classList.add("activo");
+      const mover = (ev) => {{ const r = fila.getBoundingClientRect(); fijar((ev.clientX - r.left) / r.width * 100); valor(); }};
+      const soltar = () => {{ d.classList.remove("activo"); d.removeEventListener("pointermove", mover);
+                             d.removeEventListener("pointerup", soltar); }};
+      d.addEventListener("pointermove", mover); d.addEventListener("pointerup", soltar);
+    }});
+    d.addEventListener("keydown", (e) => {{
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {{
+        e.preventDefault(); fijar(actual() + (e.key === "ArrowRight" ? 2 : -2)); valor(); }}
+    }});
+    d.addEventListener("dblclick", () => {{ fijar({inicial}); valor(); }});
+    fila.insertBefore(d, cols[1]);
+  }};
+  montar(); setInterval(montar, 400);
+}})();
+</script>""", height=0)
 
 
 @st.cache_data

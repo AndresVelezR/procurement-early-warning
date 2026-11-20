@@ -1,6 +1,7 @@
 """Señal Temprana · tablero. Solo habla con la API (nunca con la base): separa presentación de datos.
 
-Estructura del auditor (tres pestañas, en el orden en que decide):
+Estructura del auditor (Inicio y tres pestañas, en el orden en que decide):
+  0. Inicio ..................... portada y tres accesos; «Abrir bandeja de entrada» es la acción principal.
   1. Bandeja de entrada ......... tengo k cupos: ¿qué contratos reviso? (probabilidad estimada al firmar).
   2. Expediente ................. ¿por qué quedó en la lista y qué pasó después? (predicción | resultado observado).
   3. Territorios y entidades .... ¿dónde y en qué entidades se concentra? (desviación OBSERVADA; drill-down
@@ -15,6 +16,8 @@ import pandas as pd
 import streamlit as st
 
 LOGO = Path(__file__).parent / "datos" / "logo.png"
+LOGO_B64 = base64.b64encode(LOGO.read_bytes()).decode()
+FONDO_PORTADA = "#010f28"     # color de fondo de la portada: rellena los lados cuando se limita su alto
 st.set_page_config(page_title="Probabilidad de desviación contractual", page_icon=str(LOGO), layout="wide")
 
 import base  # noqa: E402
@@ -61,6 +64,26 @@ st.markdown(f"""
       padding: .15rem .6rem; font-size: .82rem; font-weight: 650; display: inline-block; margin: .1rem 0 .3rem;}}
   .definicion {{font-size: .85rem; color: {TINTA_2}; background: {FONDO_FILTROS}; border-radius: .4rem; padding: .5rem .7rem;}}
   .st-key-panel_fila {{background: #ffffff; border-top: 4px solid {PREDICCION} !important;}}
+  .ficha-entidad {{font-size: 1.05rem; font-weight: 650; color: {TINTA}; line-height: 1.25; margin-top: .2rem;}}
+  /* Logo compacto: enlace a Inicio en las pantallas internas (el texto «Inicio» queda para lectores de pantalla). */
+  .st-key-logo_inicio [data-testid="stPageLink"] a {{width: 44px; height: 44px; padding: 0; border-radius: .5rem;
+      background: url("data:image/png;base64,{LOGO_B64}") center / 38px no-repeat;}}
+  .st-key-logo_inicio [data-testid="stPageLink"] a:hover {{background-color: {FONDO_FILTROS};}}
+  .st-key-logo_inicio [data-testid="stPageLink"] a > * {{position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap;}}
+  /* Inicio: portada a lo ancho del contenido; alto limitado para que los accesos se vean al cargar. */
+  .portada {{background: {FONDO_PORTADA}; border-radius: .8rem; overflow: hidden; line-height: 0;}}
+  .portada img {{display: block; width: 100%; max-height: min(46vh, 560px); object-fit: contain; margin: 0 auto;}}
+  .inicio-bajada {{font-size: 1rem; color: {TINTA_2}; margin: .9rem 0 1rem; max-width: 62rem;}}
+  [class*="st-key-acceso_"] {{background: #ffffff;}}
+  .st-key-acceso_bandeja {{border: 2px solid {TINTA} !important;}}
+  .acceso {{display: flex; gap: .9rem; align-items: flex-start; min-height: 5.6rem;}}
+  .acceso img {{width: 56px; height: 56px; flex: 0 0 56px;}}
+  .acceso-nombre {{font-size: 1.1rem; font-weight: 700; color: {TINTA}; margin-bottom: .2rem;}}
+  .acceso-texto {{font-size: .9rem; color: {TINTA_2}; line-height: 1.4;}}
+  /* El componente que monta el separador arrastrable no ocupa espacio. */
+  [class*="st-key-js_"] {{position: absolute; height: 0; overflow: hidden; margin: 0;}}
+  .st-key-controles_tabla {{margin: .2rem 0 .3rem;}}
 </style>""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------- páginas
@@ -68,7 +91,8 @@ if "vista_tecnica" not in st.session_state:
     st.session_state["vista_tecnica"] = st.query_params.get("vista") == "tecnica"
 
 AUDITOR = [
-    st.Page(auditor.revision, title="Bandeja de entrada", icon=":material/inbox:", url_path="bandeja", default=True),
+    st.Page(auditor.inicio, title="Inicio", icon=":material/home:", url_path="inicio", default=True),
+    st.Page(auditor.revision, title="Bandeja de entrada", icon=":material/inbox:", url_path="bandeja"),
     st.Page(auditor.expediente, title="Expediente", icon=":material/description:", url_path="expediente"),
     st.Page(auditor.plan, title="Territorios y entidades", icon=":material/map:", url_path="territorios"),
 ]
@@ -83,13 +107,15 @@ TECNICO = [
     st.Page(tecnico.costo_beneficio, title="Costo-beneficio", icon=":material/balance:", url_path="costo-beneficio"),
     st.Page(tecnico.datos_arquitectura, title="Datos y arquitectura", icon=":material/schema:", url_path="arquitectura"),
 ]
-base.PAGINAS.update(revision=AUDITOR[0], expediente=AUDITOR[1], plan=AUDITOR[2], evidencia=TECNICO[0])
+base.PAGINAS.update(inicio=AUDITOR[0], revision=AUDITOR[1], expediente=AUDITOR[2], plan=AUDITOR[3],
+                    evidencia=TECNICO[0])
 paginas = {"": AUDITOR}
 if st.session_state["vista_tecnica"]:
     paginas["Evaluación del modelo"] = TECNICO
 pg = st.navigation(paginas, position="top")
 # Página actual: el expediente la usa para su botón «Volver» (bandeja o territorios).
 st.session_state["_pagina"] = next((k for k, p in base.PAGINAS.items() if p.url_path == pg.url_path), "revision")
+en_inicio = st.session_state["_pagina"] == "inicio"
 
 # ---------------------------------------------------------------------- encabezado
 fr = get_opcional("/frescura") or {}
@@ -105,15 +131,18 @@ else:
     frescura, clase = (f"Actualizado {hace}", "frescura") if horas <= 30 else (f"Atrasado: actualizado {hace}",
                                                                                "frescura atraso")
 
-with st.container(key="encabezado"):
-    izq, der, ayuda, ajustes = st.columns([6, 2.4, .3, .3], vertical_alignment="center")
-    logo = base64.b64encode(LOGO.read_bytes()).decode()
-    izq.markdown(f'<div class="marca"><img src="data:image/png;base64,{logo}" alt="">'
-                 '<div><div class="nombre">Probabilidad de desviación contractual</div>'
-                 '<div class="sub">Contratos de SECOP II</div></div></div>', unsafe_allow_html=True)
-    der.markdown(f'<div class="{clase}">{frescura}</div>', unsafe_allow_html=True,
-                 help=f"Última revisión del sistema: {fecha_hora(revision)}. SECOP II se revisa dos veces al día.")
-    with ayuda.popover("", icon=":material/help:", help="Glosario"):
+# Una sola fila horizontal (no columnas): en móvil no se apila. En Inicio el nombre ya está en la portada y el
+# encabezado solo lleva frescura, glosario y configuración.
+with st.container(key="encabezado", horizontal=True, vertical_alignment="center", gap="small"):
+    if not en_inicio:
+        with st.container(key="logo_inicio", width=48):
+            st.page_link(base.PAGINAS["inicio"], label="Inicio", help="Volver a Inicio")
+    st.markdown('' if en_inicio else '<div class="marca"><div><div class="nombre">Probabilidad de desviación '
+                'contractual</div><div class="sub">Contratos de SECOP II</div></div></div>', unsafe_allow_html=True,
+                width="stretch")
+    st.markdown(f'<div class="{clase}">{frescura}</div>', unsafe_allow_html=True, width="content",
+                help=f"Última revisión del sistema: {fecha_hora(revision)}. SECOP II se revisa dos veces al día.")
+    with st.popover("", icon=":material/help:", help="Glosario"):
         st.markdown(f"""
 **Probabilidad de desviación (al firmar).** {AYUDA_RIESGO}
 
@@ -136,7 +165,7 @@ cantidades de obra a precios unitarios (concepto C-017 de 2025) y régimen espec
 **Por qué del riesgo.** Las características que más empujan el riesgo de cada contrato (valores SHAP). Muestran lo
 que el modelo asocia, no causas, y no prueban ninguna irregularidad.
 """)
-    with ajustes.popover("", icon=":material/settings:", help="Configuración"):
+    with st.popover("", icon=":material/settings:", help="Configuración"):
         st.toggle("Evaluación del modelo", key="vista_tecnica",
                   help="Muestra las páginas con el desempeño, el costo-beneficio y los datos del modelo (para el equipo "
                        "técnico y la evaluación académica). También se abre con ?vista=tecnica en la dirección.")

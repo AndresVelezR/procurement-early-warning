@@ -1,13 +1,16 @@
 """Páginas del auditor. Cada una responde una decisión y cada gráfico una pregunta de esa decisión (ver base.py).
 
+  Inicio ....... portada y tres accesos (la bandeja es la acción principal).
   Revisión ..... la cola de la semana: k cupos, elegibles, desviaciones esperadas frente al azar (riesgo ESTIMADO).
   Expediente ... al firmar (riesgo y por qué) | después de la firma (SECOP II); historial del contratista.
   Territorios .. dónde y en qué entidades (desviación OBSERVADA, frente a lo esperable por tipo de contrato).
   Evidencia .... la prueba 2024: mismos cupos con el modelo, una regla simple y el azar; casos reales.
 """
+import base64
 import math
 import re
 import textwrap
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -19,14 +22,19 @@ import streamlit as st
 
 from base import *  # noqa: F401,F403
 from base import tarjeta  # noqa: E402
-from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_RIESGO, AYUDA_TOPE, AYUDA_VALOR_HOY, AYUDA_VALOR_INICIAL, CLASES_TASA, EJE,
-                  GRIS,
-                  GRIS_CLARO, GRIS_OSC, MARCA, NARANJAS, NIVEL_COLOR, PAGINAS, REJILLA, ROJO, TENUE, TINTA, TINTA_2,
-                  VACIO, AZUL, abrir_expediente, chip, chip_nivel, consultar_vivo, fecha, filtro, geojson_departamentos,
-                  get, get_opcional, grafico, jurisdiccion, millones, nivel, num, pct, pct_riesgo, pesos, poner, post,
-                  preparar, region_de, tabla_contratos, tasa_habitual, titulo, vacio, vista)
+from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_RIESGO, AYUDA_TOPE, AYUDA_VALOR_HOY, AYUDA_VALOR_INICIAL,
+                  CLASES_TASA, EJE, GRIS, GRIS_CLARO, GRIS_OSC, MARCA, NARANJAS, NIVEL_COLOR, PAGINAS, REJILLA, ROJO,
+                  TENUE, TINTA, TINTA_2, VACIO, AZUL, abrir_expediente, chip, chip_nivel, consultar_vivo, fecha, filtro,
+                  geojson_departamentos, get, get_opcional, grafico, interruptor, jurisdiccion, millones, nivel, num,
+                  pct, pct_riesgo, pesos, poner, porcentajes_enteros, post, preparar, region_de, separador_arrastrable,
+                  tabla_contratos, tasa_habitual, titulo, vacio, vista)
 from base import (AMBAR, AMBAR_FONDO, AMBAR_TEXTO, DEFINICION_DESVIACION, ESTADO_COLOR, OBSERVADO, PREDICCION, alerta,
                   calculo, circular_o_barras)
+
+DATOS = Path(__file__).parent / "datos"
+PORTADA = DATOS / "portada.webp"
+ICONO_BANDEJA, ICONO_EXPEDIENTE, ICONO_TERRITORIOS = (DATOS / "icono_bandeja.png", DATOS / "icono_expediente.png",
+                                                      DATOS / "icono_territorios.png")
 
 NIVELES = ["Alto", "Medio", "Bajo"]
 MIN_TERMINADOS = 30          # por debajo, una tasa observada no es confiable: se pinta en gris
@@ -129,6 +137,36 @@ AYUDA_ESPERADAS = ("Desviaciones esperadas en la lista = suma de las probabilida
                    "se quedó corta (hubo más desviaciones de las esperadas). Lea la cifra como una estimación conservadora.")
 
 
+def inicio():
+    """Pantalla de entrada: la portada (ya trae el título) y tres accesos. La acción principal, abrir la bandeja,
+    queda a la vista al cargar: la portada se limita en alto (46 % de la ventana) y conserva su proporción."""
+    portada = base64.b64encode(PORTADA.read_bytes()).decode()
+    st.markdown(f'<div class="portada"><img src="data:image/webp;base64,{portada}" '
+                'alt="Probabilidad de desviación contractual · Contratos de SECOP II"></div>', unsafe_allow_html=True)
+    st.markdown('<div class="inicio-bajada">Estima, con lo que se sabe el día de la firma, qué contratos tienen más '
+                'probabilidad de terminar con adición de dinero o prórroga, para decidir cuáles revisar primero.</div>',
+                unsafe_allow_html=True)
+    accesos = [
+        ("bandeja", ICONO_BANDEJA, "Bandeja de entrada",
+         "Los contratos que acaban de llegar, ordenados por probabilidad de desviación, para sus cupos de revisión.",
+         "Abrir bandeja de entrada", "revision", "primary"),
+        ("expediente", ICONO_EXPEDIENTE, "Expediente",
+         "Busque un contrato por su ID o enlace de SECOP II: por qué tiene esa probabilidad y qué pasó después.",
+         "Buscar un contrato", "expediente", "secondary"),
+        ("territorios", ICONO_TERRITORIOS, "Territorios y entidades",
+         "Explore por departamento, región o entidad dónde se desvían más los contratos que ya terminaron.",
+         "Explorar territorios y entidades", "plan", "secondary"),
+    ]
+    for col, (clave, icono, nombre, texto, boton, pagina, tipo) in zip(st.columns(3, gap="medium"), accesos):
+        with col.container(border=True, key=f"acceso_{clave}"):
+            img = base64.b64encode(icono.read_bytes()).decode()
+            st.markdown(f'<div class="acceso"><img src="data:image/png;base64,{img}" alt=""><div>'
+                        f'<div class="acceso-nombre">{nombre}</div><div class="acceso-texto">{texto}</div></div></div>',
+                        unsafe_allow_html=True)
+            if st.button(boton, type=tipo, width="stretch", key=f"ir_{clave}"):
+                st.switch_page(PAGINAS[pagina])
+
+
 def revision():
     v = _filtros(["cupos", "ventana", "region", "tipo", "modalidad"])
     k = v["cupos"]
@@ -155,119 +193,127 @@ def revision():
            if veces else f"Los {k_ef} contratos con mayor probabilidad de desviación", AYUDA_ESPERADAS, nivel_titulo=3)
     # Se recalcula con cada filtro y con cada actualización diaria (6:00 y 16:00).
     texto = (f"<b>{num(n)} contratos por revisar</b>: llegaron a SECOP II del {fecha(r['desde'])} al "
-             f"{fecha(r['hasta'])} y aún no tienen adición ni prórroga. Si revisa estos {k_ef}, se esperan unas "
-             f"{num(esperadas, 1)} desviaciones; escogiendo {k_ef} al azar, unas {num(azar, 1)}.")
+             f"{fecha(r['hasta'])} y aún no tienen adición ni prórroga.")
     if n < k:
         texto += f" Solo hay {num(n)} elegibles: sobran {k - n} cupos."
     elif alto < k_ef:
         texto += f" Solo {alto} de los {k_ef} tienen probabilidad alta (50 % o más)."
     st.markdown(_bajada(texto), unsafe_allow_html=True)
+    _barras_esperadas(esperadas, azar, k_ef, n)
 
-    izq, der = st.columns([2.6, 1], gap="medium")
-    with izq:
-        titulo(f"Probabilidad estimada por contrato: los {k_ef} primeros de la cola",
-               "Ordenados de mayor a menor probabilidad de desviación, estimada con lo que se sabía el día de la firma "
-               "(empates: puntaje sin calibrar e ID). Seleccione una fila para ver su detalle a la derecha.")
-        cortas = ["puesto", "riesgo_pct", "nombre_entidad", "tipo_de_contrato"] + \
-                 (["departamento"] if sel["departamento"].nunique() > 1 else []) + ["valor_actual_m", "motivo_1"]
-        elegido = tabla_contratos(sel, "revision", cortas=cortas, alto=min(38 + 35 * k_ef, 560), al_elegir="devolver")
-    # La fila elegida se guarda fuera del widget: al volver del expediente el panel sigue mostrando ese contrato.
-    if elegido:
-        st.session_state["bandeja_sel"] = elegido
+    # Tabla y ficha. La fila elegida vive en session_state["bandeja_sel"] (no en el widget): al volver del expediente
+    # sigue elegida y resaltada. La clave de la tabla incluye los cupos: al cambiarlos, la selección vieja del widget
+    # no apunta a otra fila.
     ids = sel["id_contrato"].tolist()
     actual = st.session_state.get("bandeja_sel")
     if actual not in ids:
         actual = ids[0]
-    with der:
-        _panel_fila(sel[sel["id_contrato"] == actual].iloc[0], elegido is not None or actual != ids[0])
+    with st.container(horizontal=True, gap="medium", vertical_alignment="center", key="controles_tabla"):
+        ampliar = interruptor("Ampliar tabla", "ampliar_bandeja", help="Muestra hasta 25 filas a la vez en lugar de 7.")
+        todas = interruptor("Ver todas las columnas", "todas_bandeja",
+                            help="Agrega valor al firmar, modalidad, fechas y los tres motivos (desplace la tabla a la "
+                                 "derecha).")
+        ocultar = interruptor("Ocultar ficha", "ocultar_ficha", help="Usa todo el ancho para la tabla.")
+    filas_vis = min(k_ef, 25 if ampliar else 7)
+    cortas = ["puesto", "riesgo_pct", "id_contrato", "nombre_entidad", "tipo_de_contrato"] + \
+             (["departamento"] if sel["departamento"].nunique() > 1 else []) + ["valor_actual_m", "motivo_1"]
+
+    def tabla():
+        titulo(f"Probabilidad estimada por contrato: los {k_ef} primeros de la cola",
+               "Ordenados de mayor a menor probabilidad de desviación, estimada con lo que se sabía el día de la firma "
+               "(empates: puntaje sin calibrar e ID). Seleccione una fila para ver su ficha.")
+        tabla_contratos(sel, f"revision_{k}", cortas=cortas, alto=38 + 35 * filas_vis + 3, al_elegir="devolver",
+                        todas=todas, resaltar=actual, destino="bandeja_sel")
+
+    if ocultar:
+        tabla()
+    else:
+        with st.container(key="split_bandeja"):
+            izq, der = st.columns([7, 3], gap="small")
+            with izq:
+                tabla()
+            with der:
+                _panel_fila(sel[sel["id_contrato"] == actual].iloc[0], st.session_state.get("bandeja_sel") in ids)
+        separador_arrastrable("split_bandeja", inicial=70)
 
     st.divider()
-    a, b = st.columns([1.6, 1], gap="large")
-    with a:
-        _curva_cupos(d, k_ef, medio, n)
-    with b:
-        _niveles(r, n)
+    _niveles(r, n)
     otros = int(todos["ya_desviados"] or 0)
     if otros:
         st.markdown(_bajada(f"Resultado observado: {num(otros)} contratos de este periodo llegaron ya con adición o "
                             "prórroga. No entran a la cola porque ya no hay qué prevenir."), unsafe_allow_html=True)
 
 
+def _barras_esperadas(esperadas, azar, k, n):
+    """Lo que gana el auditor con la lista: desviaciones esperadas entre sus k cupos al priorizar frente a escoger k al
+    azar entre los MISMOS n elegibles. Barras horizontales desde cero, cada una con su cifra. Ambas son estimaciones
+    (suma de probabilidades calibradas), no conteos observados."""
+    dif = esperadas - azar
+    titulo(f"Priorizando, se esperan {num(dif, 1)} desviaciones más entre sus {k} cupos que eligiendo al azar",
+           AYUDA_ESPERADAS)
+    nombres = [f"<b>Al azar</b><br>{k} de los {num(n)} elegibles", f"<b>Priorizando</b><br>los {k} más probables"]
+    fig = go.Figure(go.Bar(
+        y=nombres, x=[azar, esperadas], orientation="h", marker=dict(color=[GRIS, PREDICCION]), width=0.6,
+        text=[num(azar, 1), num(esperadas, 1)], textposition="outside", cliponaxis=False,
+        textfont=dict(size=14, color=TINTA),
+        hovertemplate="%{y}<br>%{x:.1f} desviaciones esperadas<extra></extra>"))
+    fig.update_layout(height=170, showlegend=False, margin=dict(t=4, b=44, l=10, r=50),
+                      xaxis=dict(title="Desviaciones esperadas (estimación)",
+                                 range=[0, max(esperadas, azar, 1) * 1.12], rangemode="tozero", zeroline=True),
+                      yaxis=dict(title=None, showgrid=False, automargin=True, categoryorder="array",
+                                 categoryarray=nombres))
+    grafico(fig)
+
+
 def _panel_fila(f, elegida):
-    """Detalle del contrato seleccionado, en la misma pantalla: probabilidad, cuándo se calculó, qué significa
-    «desviación» y el acceso al expediente."""
+    """Ficha del contrato seleccionado, en la misma pantalla: probabilidad, fecha de cálculo, motivo principal,
+    resultado observado y el acceso al expediente."""
     with st.container(border=True, key="panel_fila"):
         st.markdown(f"<div class='columna pred'>Predicción al firmar · puesto {int(f['puesto'])}</div>"
-                    + ("" if elegida else "<div class='columna-nota'>El primero de la cola. Seleccione otra fila para "
+                    + ("" if elegida else "<div class='columna-nota'>El primero de la cola. Elija otra fila para "
                                           "cambiar.</div>"), unsafe_allow_html=True)
-        st.markdown(f"**{f['nombre_entidad']}**  \n{f['tipo_de_contrato']} · {f.get('departamento') or ''} · "
-                    f"firmado el {fecha(f['fecha_de_firma'])}")
+        st.markdown(f"<div class='ficha-entidad'>{f['nombre_entidad']}</div>"
+                    f"<div class='t-nota'>{f['id_contrato']} · {f['tipo_de_contrato']}"
+                    f"{' · ' + f['departamento'] if not vacio(f.get('departamento')) else ''}</div>",
+                    unsafe_allow_html=True)
         st.markdown(f"<div class='t-et'>Probabilidad de desviación</div><div class='t-val pred'>"
-                    f"{pct_riesgo(f['riesgo'])}</div><div class='t-nota'>{chip_nivel(f['riesgo'])}</div>",
-                    unsafe_allow_html=True, help=AYUDA_RIESGO)
+                    f"{pct_riesgo(f['riesgo'])}</div><div class='t-nota'>{chip_nivel(f['riesgo'])}</div>"
+                    f"<div class='t-nota'>{calculo(f.to_dict())}, con datos del día de la firma "
+                    f"({fecha(f['fecha_de_firma'])}).</div>", unsafe_allow_html=True,
+                    help=AYUDA_RIESGO + " Desviación: " + DEFINICION_DESVIACION)
         if not vacio(f.get("motivo_1")):
-            st.markdown(f"<div class='anota'>Lo que más la sube: {f['motivo_1']}</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='anota'><b>Motivo principal:</b> {f['motivo_1']}</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='columna obs' style='margin-top:.4rem'>Resultado observado hoy</div>"
+                    f"<div class='t-nota' style='margin-bottom:.6rem'>{f['que_paso']} (SECOP II)</div>",
+                    unsafe_allow_html=True)
         if st.button("Abrir expediente", icon=":material/description:", type="primary", width="stretch",
                      key="abrir_sel"):
             abrir_expediente(f["id_contrato"])
-        with st.expander("Más detalle", expanded=False):
-            st.markdown(f"<div class='t-nota'>{calculo(f.to_dict())}. Usa solo datos del día de la firma.</div>"
-                        f"<div class='definicion'><b>Desviación:</b> {DEFINICION_DESVIACION}</div>"
-                        f"<div class='columna obs' style='margin-top:.6rem'>Resultado observado hoy</div>"
-                        f"<div class='t-nota'>{f['que_paso']} (SECOP II)</div>", unsafe_allow_html=True)
 
 
 def _niveles(r, n):
-    """Elegibles por nivel de probabilidad. Los tres niveles son excluyentes y exhaustivos (umbrales 30 % y 50 % sobre
-    la misma probabilidad), así que suman el total de elegibles: válido para circular."""
+    """Todos los elegibles por nivel de probabilidad. Los tres niveles son excluyentes y exhaustivos (umbrales 30 % y
+    50 % sobre la misma probabilidad), así que suman el total: válido para circular. El título usa el mismo redondeo
+    que el gráfico (porcentajes_enteros)."""
     partes = [("Alta (50 % o más)", int(r.get("riesgo_alto") or 0), NIVEL_COLOR["Alto"], "#ffffff"),
               ("Media (30 % a 50 %)", int(r.get("riesgo_medio_n") or 0), NIVEL_COLOR["Medio"], "#ffffff"),
               ("Baja (menos de 30 %)", int(r.get("riesgo_bajo_n") or 0), NIVEL_COLOR["Bajo"], TINTA)]
     if sum(p_[1] for p_ in partes) != n:      # garantía de que el todo es el 100 %; si no cuadra, no se dibuja
         return
-    alto = partes[0][1]
-    titulo(f"{num(alto)} de los {num(n)} elegibles ({pct(alto / n)}) tienen probabilidad alta",
-           "Contratos elegibles del periodo según su probabilidad de desviación al firmar. Cada contrato está en un "
-           "solo nivel, así que las partes suman el 100 % de los elegibles. Si los contratos de probabilidad alta no "
-           "llenan sus cupos, los siguientes son de probabilidad media.")
-    circular_o_barras(partes, "niveles_bandeja", alto=260)
-    st.markdown(_bajada(f"Base: {num(n)} contratos elegibles (100 %)."), unsafe_allow_html=True)
+    alto, p_alto = partes[0][1], porcentajes_enteros([x[1] for x in partes])[0]
+    titulo(f"De los {num(n)} elegibles, {num(alto)} ({p_alto} %) tienen probabilidad alta",
+           "Todos los contratos elegibles del periodo (no solo sus cupos) según su probabilidad de desviación al "
+           "firmar. Cada contrato está en un solo nivel, así que las partes suman el 100 %. Si los de probabilidad "
+           "alta no llenan sus cupos, los siguientes son de probabilidad media.")
+    izq, _ = st.columns([1.3, 1])
+    with izq:
+        circular_o_barras(partes, "niveles_bandeja", alto=260)
+        st.markdown(_bajada(f"Total: {num(n)} contratos elegibles (100 %). Porcentajes redondeados para que sumen "
+                            "100."), unsafe_allow_html=True)
 
 
 def _bajada(texto):
     return f'<div class="bajada">{texto}</div>'
-
-
-def _curva_cupos(d, k, medio, n):
-    """Probabilidad de cada puesto de la cola: los k elegidos en turquesa. Muestra cuánto rinde cada cupo adicional."""
-    g = d.head(max(2 * k, 30))
-    color = [PREDICCION if p <= k else GRIS_CLARO for p in g["puesto"]]
-    fig = go.Figure(go.Bar(x=g["puesto"], y=g["riesgo"], marker_color=color, customdata=g["nombre_entidad"],
-                           hovertemplate="Puesto %{x} · probabilidad %{y:.0%}<br>%{customdata}<extra></extra>"))
-    fig.add_hline(y=medio, line_dash="dot", line_color=GRIS_OSC,
-                  annotation_text=f"Un contrato al azar: {pct(medio)} (promedio de los {num(n)} elegibles)",
-                  annotation_position="top right", annotation_font=dict(size=12, color=TINTA_2))
-    fig.update_layout(height=280, bargap=0.15, showlegend=False,
-                      xaxis=dict(title="Puesto en la cola (turquesa: dentro de sus cupos)", showgrid=False),
-                      yaxis=dict(title="Probabilidad al firmar (%)", tickformat=".0%", range=[0, 1.05]))
-    r1, rk = float(g["riesgo"].iloc[0]), float(g["riesgo"].iloc[min(k, len(g)) - 1])
-    # ¿Conviene ampliar los cupos? Sí mientras el último cupo siga claramente por encima de escoger al azar.
-    if rk >= 1.25 * medio:
-        t = (f"¿Más cupos? Todavía rinden: el puesto {k} tiene {pct_riesgo(rk)}, por encima del {pct(medio)} de un "
-             "contrato al azar")
-    else:
-        t = (f"¿Más cupos? Ya rinden poco: el puesto {k} tiene {pct_riesgo(rk)}, cerca del {pct(medio)} de un "
-             "contrato al azar")
-    titulo(t, f"Cada barra es un contrato de la cola, en orden de probabilidad (el primero tiene {pct_riesgo(r1)}). "
-              "En turquesa, los que caben en sus cupos; en gris, los siguientes. La línea punteada es la probabilidad "
-              "promedio de todos los elegibles, lo que da escoger un contrato al azar. Si las barras grises siguen muy "
-              "por encima de la línea, vale la pena ampliar los cupos. Un clic en una barra abre el expediente.")
-    ev = grafico(fig, clave="g_cupos")
-    puntos = (ev or {}).get("selection", {}).get("points", []) if ev else []
-    if puntos:
-        i = puntos[0].get("point_index", puntos[0].get("point_number"))
-        if i is not None and i < len(g):
-            abrir_expediente(g.iloc[i]["id_contrato"])
 
 
 def _ventana(q):
