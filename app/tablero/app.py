@@ -47,6 +47,7 @@ st.markdown(f"""
   .t-et {{font-size: .875rem; color: {TINTA_2};}}
   .t-val {{font-size: 2rem; font-weight: 650; line-height: 1.15; color: {TINTA}; font-variant-numeric: tabular-nums;}}
   .t-val.pred {{color: {PREDICCION};}}
+  .t-val.aviso {{color: {AMBAR_TEXTO};}}
   .t-nota {{font-size: .85rem; color: {TINTA_2}; margin-top: .25rem;}}
   .bajada {{font-size: .95rem; color: {TINTA_2}; margin: -.2rem 0 .9rem; max-width: 70rem;}}
   .anota {{font-size: .85rem; color: {TINTA_2}; border-left: 3px solid {EJE}; padding: .1rem 0 .1rem .6rem; margin: .2rem 0 .6rem;}}

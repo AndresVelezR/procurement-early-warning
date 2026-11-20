@@ -13,7 +13,8 @@ Reglas de diseño que siguen todas las páginas (rúbrica de Visualización y pe
       - turquesa #00847E: PREDICCIONES (probabilidad al firmar); rampa de un tono para el nivel (bajo, medio, alto);
       - gris claro #F3F6F8: fondo de los filtros;
       - ámbar: alertas definidas (alerta abierta, posible exceso del tope), siempre con ícono y la palabra «Alerta»;
-      - azul/gris/terracota: por debajo/cerca/encima del promedio nacional (divergente, solo en el mapa).
+      - azul/gris/terracota: por debajo/cerca/encima del promedio nacional (divergente, solo en el mapa);
+      - rampa de tinta: estado observado de los contratos (oscuro = ya se desvió).
     Validados con el validador de paletas (contraste y daltonismo).
 """
 import json
@@ -48,7 +49,10 @@ NARANJAS = ["#f0a06a", "#e0703c", "#bb4a1f", "#7f2a0e"]
 NIVEL_COLOR = {"Bajo": "#6fbdb6", "Medio": "#00847e", "Alto": "#00504b"}
 NIVEL_TEXTO = {"Bajo": TINTA, "Medio": "#ffffff", "Alto": "#ffffff"}
 # Frente al promedio nacional: azul debajo, gris cerca, naranja encima (divergente con punto medio gris, validada).
-CLASES_TASA = ["#184f95", "#5598e7", "#d9d7cf", "#e0703c", "#953812"]
+# Azul y terracota (no naranja: el ámbar queda solo para alertas). Validada: cada lado monótono y CVD ≥ 12 entre lados.
+CLASES_TASA = ["#2b5c8a", "#8fb3d6", "#dde3e8", "#e3a07f", "#9a3f1f"]
+# Estado observado de los contratos (rampa de tinta, validada): oscuro = ya se desvió.
+ESTADO_COLOR = ["#173452", "#3f6286", "#6c8bab", "#a0b5ca"]
 COLOR_MODELO = {"Azar": GRIS_CLARO, "Regla: tipo de contrato": GRIS, "Regla: historial de la entidad": GRIS,
                 "Regresión logística": GRIS_OSC, "Random Forest": GRIS_OSC, "LightGBM": AZUL, "LightGBM operativo (2021-2023)": AZUL,
                 "LightGBM de evaluación (2021-2022)": GRIS_OSC}
