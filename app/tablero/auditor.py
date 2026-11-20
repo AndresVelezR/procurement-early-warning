@@ -703,7 +703,6 @@ def _puntos_tasas(filas, alto=None):
     filas = [f for f in filas if not vacio(f[1])]
     if not filas:
         return
-    xmax = min(1.0, max(f[1] for f in filas) * 1.25 + 0.05)
     fig = go.Figure()
     for etq, val, nota, color, simbolo in filas:
         fig.add_scatter(x=[0, val], y=[etq, etq], mode="lines", line=dict(color=REJILLA, width=2), hoverinfo="skip",
@@ -712,9 +711,10 @@ def _puntos_tasas(filas, alto=None):
                         textposition="middle right", textfont=dict(size=12, color=TINTA),
                         marker=dict(size=14, color=color, symbol=simbolo, line=dict(color="white", width=1.5)),
                         hovertemplate=f"{etq}: %{{x:.1%}}<br>{nota}<extra></extra>", showlegend=False, cliponaxis=False)
-    fig.update_layout(height=alto or 70 + 52 * len(filas), margin=dict(t=10, r=10, l=10, b=40),
-                      xaxis=dict(range=[0, xmax + 0.32 * xmax], tickformat=".0%", title="% de contratos",
-                                 showgrid=True, zeroline=False),
+    # Escala fija de 0 a 100 %: las cuatro medidas se leen contra la misma regla; el texto sale al margen derecho.
+    fig.update_layout(height=alto or 70 + 52 * len(filas), margin=dict(t=10, r=190, l=10, b=40),
+                      xaxis=dict(range=[0, 1], tickformat=".0%", title="% de contratos", showgrid=True, zeroline=False,
+                                 dtick=0.25),
                       yaxis=dict(categoryorder="array", categoryarray=[f[0] for f in filas][::-1], title=None,
                                  showgrid=False, automargin=True))
     grafico(fig)
@@ -814,7 +814,7 @@ def _entidad(nit, fila, p0, q):
             ("Esperable por sus tipos", esperada, "mismos tipos, tasa del país", GRIS_OSC, "circle-open"),
             ("País (mismos filtros)", p0, "todos los terminados", GRIS, "diamond"),
             ("Predicción: sus contratos en ejecución", fila.get("riesgo_medio_vigentes"),
-             f"probabilidad media de {num(fila['vigentes'])} en ejecución", PREDICCION, "circle"),
+             f"media de {num(fila['vigentes'])} en ejecución", PREDICCION, "circle"),
         ])
     with der:
         _estado_contratos(perfil.get("estado"), f"estado_ent_{nit}", "sus")
@@ -1093,8 +1093,8 @@ def _dialogo_proveedor(seud, firma):
     titulo(cab, "Contratos de este contratista en la base (los cinco tipos del alcance, firmados desde 2021). El "
                 "identificador está seudonimizado. El historial que usó el modelo cuenta también contratos anteriores "
                 "a 2021, por eso puede ser mayor.", nivel_titulo=3)
-    st.markdown(_bajada(f"Contratista {seud[:8]}… · {num(r['entidades'])} entidades en {num(r['departamentos'])} "
-                        f"departamentos · firmó entre {fecha(r['primera_firma'])} y {fecha(r['ultima_firma'])}"),
+    st.markdown(_bajada(f"Contratista {seud[:8]}… · {num(r['entidades'])} {'entidad' if r['entidades'] == 1 else 'entidades'} en "
+                        f"{num(r['departamentos'])} {'departamento' if r['departamentos'] == 1 else 'departamentos'} · firmó entre {fecha(r['primera_firma'])} y {fecha(r['ultima_firma'])}"),
                 unsafe_allow_html=True)
     k = st.columns(3)
     tarjeta("Al firmar este contrato", f"{num(r['previos'])} previos",
@@ -1105,20 +1105,24 @@ def _dialogo_proveedor(seud, firma):
             AYUDA_ALERTAS, k[1], clase="aviso")
     tarjeta("⚠ Alerta: posible exceso del tope", num(r["excede_tope"]), "contratos", AYUDA_TOPE, k[2], clase="aviso")
     izq, der = st.columns([1.3, 1], gap="large")
+    n_t = int(r["terminados"] or 0)
+    esperada = (r["esperados_por_tipo"] / n_t) if n_t and not vacio(r.get("esperados_por_tipo")) else None
     with izq:
-        n_t = int(r["terminados"] or 0)
-        esperada = (r["esperados_por_tipo"] / n_t) if n_t and not vacio(r.get("esperados_por_tipo")) else None
-        titulo(f"Observado {pct(tasa)} frente a {pct(esperada)} esperable por sus tipos de contrato"
-               if tasa is not None and esperada is not None else "Su desviación frente a lo habitual",
-               "Puntos en la misma escala. Tinta: lo observado en sus contratos terminados. Gris: referencias "
-               "(esperable si cada contrato se desviara como el país en su tipo; lo habitual en 2025–2026). Turquesa: "
-               "la predicción del modelo para este contrato. Con pocos terminados, la tasa observada es poco confiable.")
-        _puntos_tasas([
-            ("Este contratista (observado)", tasa, f"{num(r['desviados_terminados'])} de {num(n_t)} terminados",
-             OBSERVADO, "circle"),
-            ("Esperable por sus tipos", esperada, "mismos tipos, tasa del país", GRIS_OSC, "circle-open"),
-            ("Lo habitual (país)", habitual, "terminados de 2025–2026", GRIS, "diamond"),
-        ])
+        if not n_t:
+            st.markdown(_bajada("Sin contratos terminados: todavía no hay una tasa observada que comparar con lo "
+                                "habitual."), unsafe_allow_html=True)
+        else:
+            titulo(f"Observado {pct(tasa)} frente a {pct(esperada)} esperable por sus tipos de contrato"
+                   if esperada is not None else f"Observado {pct(tasa)} frente a {pct(habitual)} habitual",
+                   "Puntos en la misma escala. Tinta: lo observado en sus contratos terminados. Gris: referencias "
+                   "(esperable si cada contrato se desviara como el país en su tipo; lo habitual en 2025–2026). Con "
+                   "pocos terminados, la tasa observada es poco confiable.")
+            _puntos_tasas([
+                ("Este contratista (observado)", tasa, f"{num(r['desviados_terminados'])} de {num(n_t)} terminados",
+                 OBSERVADO, "circle"),
+                ("Esperable por sus tipos", esperada, "mismos tipos, tasa del país", GRIS_OSC, "circle-open"),
+                ("Lo habitual (país)", habitual, "terminados de 2025–2026", GRIS, "diamond"),
+            ])
     with der:
         _estado_contratos(p.get("estado"), f"estado_prov_{seud[:8]}", "sus")
     if not _linea_anual(p["por_anio"], f"anual_prov_{seud[:8]}", "contratista", min_n=5):
