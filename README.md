@@ -61,10 +61,15 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 **Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
 (Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
-**Dos vistas en el tablero:** la del auditor, con tres pestañas en el orden en que decide:
-- **Bandeja de entrada:** la probabilidad estimada de cada contrato elegible (llegó en el periodo y aún no tiene
-  adición ni prórroga), de mayor a menor, con un selector de cupos. Al elegir una fila se ve al lado la probabilidad,
-  cuándo se calculó, qué significa «desviación» y el acceso al expediente. Los filtros y la fila se conservan al volver.
+**Dos vistas en el tablero:** la del auditor, que entra por **Inicio** (portada y tres accesos; «Abrir bandeja de
+entrada» es la acción principal) y sigue con tres pestañas en el orden en que decide. En las pantallas internas, el
+logo compacto lleva a Inicio.
+- **Bandeja de entrada:** cupos y filtros arriba; dos barras desde cero comparan las desviaciones esperadas al
+  priorizar y al escoger al azar entre los mismos elegibles. La tabla (7 filas con desplazamiento, ID del contrato,
+  fila elegida resaltada) y la ficha lateral (probabilidad, fecha de cálculo, motivo principal, resultado observado y
+  «Abrir expediente») se dividen 70/30 con un separador arrastrable; se puede ocultar la ficha, ampliar la tabla y ver
+  todas las columnas. En móvil la ficha va debajo. Después, la distribución de todos los elegibles por nivel (circular
+  o barras, con porcentajes que suman 100). Cupos, filtros, interruptores y fila elegida se conservan al volver.
 - **Expediente:** separa la predicción al firmar (en turquesa: probabilidad, por qué y el historial de la entidad y del
   contratista) del resultado observado después (en tinta: valor y plazo en SECOP II). Desde ahí se abre el historial
   del contratista.
