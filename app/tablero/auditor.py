@@ -213,7 +213,7 @@ def revision():
         todas = interruptor("Ver todas las columnas", "todas_bandeja",
                             help="Agrega valor al firmar, modalidad, fechas y los tres motivos (desplace la tabla a la "
                                  "derecha).")
-        ocultar = interruptor("Ocultar ficha", "ocultar_ficha", help="Usa todo el ancho para la tabla.")
+        ocultar = interruptor("Ocultar gráfico", "ocultar_grafico_bandeja", help="Usa todo el ancho para la tabla.")
     filas_vis = min(k_ef, 25 if ampliar else 7)
     cortas = ["puesto", "riesgo_pct", "id_contrato", "nombre_entidad", "tipo_de_contrato"] + \
              (["departamento"] if sel["departamento"].nunique() > 1 else []) + ["valor_actual_m", "motivo_1"]
@@ -221,23 +221,23 @@ def revision():
     def tabla():
         titulo(f"Probabilidad estimada por contrato: los {k_ef} primeros de la cola",
                "Ordenados de mayor a menor probabilidad de desviación, estimada con lo que se sabía el día de la firma "
-               "(empates: puntaje sin calibrar e ID). Seleccione una fila para ver su ficha.")
+               "(empates: puntaje sin calibrar e ID). Seleccione una fila para ver su ficha debajo.")
         tabla_contratos(sel, f"revision_{k}", cortas=cortas, alto=38 + 35 * filas_vis + 3, al_elegir="devolver",
                         todas=todas, resaltar=actual, destino="bandeja_sel")
 
+    # La tabla y, al lado, cómo se reparten TODOS los elegibles por nivel (el contexto de la cola). La ficha del
+    # contrato elegido va debajo, a todo el ancho y en horizontal: se lee junto a la tabla de la que sale.
     if ocultar:
         tabla()
     else:
         with st.container(key="split_bandeja"):
-            izq, der = st.columns([7, 3], gap="small")
+            izq, der = st.columns([65, 35], gap="medium")
             with izq:
                 tabla()
             with der:
-                _panel_fila(sel[sel["id_contrato"] == actual].iloc[0], st.session_state.get("bandeja_sel") in ids)
-        separador_arrastrable("split_bandeja", inicial=70)
-
-    st.divider()
-    _niveles(r, n)
+                _niveles(r, n)
+        separador_arrastrable("split_bandeja", inicial=65, minimo=45, maximo=80)
+    _panel_fila(sel[sel["id_contrato"] == actual].iloc[0], st.session_state.get("bandeja_sel") in ids)
     otros = int(todos["ya_desviados"] or 0)
     if otros:
         st.markdown(_bajada(f"Resultado observado: {num(otros)} contratos de este periodo llegaron ya con adición o "
@@ -266,29 +266,32 @@ def _barras_esperadas(esperadas, azar, k, n):
 
 
 def _panel_fila(f, elegida):
-    """Ficha del contrato seleccionado, en la misma pantalla: probabilidad, fecha de cálculo, motivo principal,
-    resultado observado y el acceso al expediente."""
+    """Ficha del contrato elegido, debajo de la tabla y en horizontal: quién y cuánto (probabilidad), por qué (motivo
+    principal), qué pasó después y el acceso al expediente. En móvil las tres partes se apilan."""
     with st.container(border=True, key="panel_fila"):
-        st.markdown(f"<div class='columna pred'>Predicción al firmar · puesto {int(f['puesto'])}</div>"
-                    + ("" if elegida else "<div class='columna-nota'>El primero de la cola. Elija otra fila para "
-                                          "cambiar.</div>"), unsafe_allow_html=True)
-        st.markdown(f"<div class='ficha-entidad'>{f['nombre_entidad']}</div>"
-                    f"<div class='t-nota'>{f['id_contrato']} · {f['tipo_de_contrato']}"
-                    f"{' · ' + f['departamento'] if not vacio(f.get('departamento')) else ''}</div>",
-                    unsafe_allow_html=True)
-        st.markdown(f"<div class='t-et'>Probabilidad de desviación</div><div class='t-val pred'>"
-                    f"{pct_riesgo(f['riesgo'])}</div><div class='t-nota'>{chip_nivel(f['riesgo'])}</div>"
-                    f"<div class='t-nota'>{calculo(f.to_dict())}, con datos del día de la firma "
-                    f"({fecha(f['fecha_de_firma'])}).</div>", unsafe_allow_html=True,
-                    help=AYUDA_RIESGO + " Desviación: " + DEFINICION_DESVIACION)
-        if not vacio(f.get("motivo_1")):
-            st.markdown(f"<div class='anota'><b>Motivo principal:</b> {f['motivo_1']}</div>", unsafe_allow_html=True)
-        st.markdown(f"<div class='columna obs' style='margin-top:.4rem'>Resultado observado hoy</div>"
-                    f"<div class='t-nota' style='margin-bottom:.6rem'>{f['que_paso']} (SECOP II)</div>",
-                    unsafe_allow_html=True)
-        if st.button("Abrir expediente", icon=":material/description:", type="primary", width="stretch",
-                     key="abrir_sel"):
-            abrir_expediente(f["id_contrato"])
+        st.markdown(f"<div class='columna pred'>Contrato elegido · puesto {int(f['puesto'])}</div>"
+                    + ("" if elegida else "<div class='columna-nota'>El primero de la cola. Elija otra fila de la tabla "
+                                          "para cambiar.</div>"), unsafe_allow_html=True)
+        a, b, c = st.columns([1.15, 1.6, 0.9], gap="medium", vertical_alignment="center")
+        with a:
+            st.markdown(f"<div class='ficha-entidad'>{f['nombre_entidad']}</div>"
+                        f"<div class='t-nota'>{f['id_contrato']} · {f['tipo_de_contrato']}"
+                        f"{' · ' + f['departamento'] if not vacio(f.get('departamento')) else ''}</div>"
+                        f"<div class='t-et' style='margin-top:.5rem'>Probabilidad de desviación</div>"
+                        f"<div class='t-val pred'>{pct_riesgo(f['riesgo'])}</div>"
+                        f"<div class='t-nota'>{chip_nivel(f['riesgo'])}</div>", unsafe_allow_html=True,
+                        help=AYUDA_RIESGO + " Desviación: " + DEFINICION_DESVIACION)
+        with b:
+            if not vacio(f.get("motivo_1")):
+                st.markdown(f"<div class='anota'><b>Motivo principal:</b> {f['motivo_1']}</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='t-nota'>{calculo(f.to_dict())}, con datos del día de la firma "
+                        f"({fecha(f['fecha_de_firma'])}).</div>"
+                        f"<div class='columna obs' style='margin-top:.5rem'>Resultado observado hoy</div>"
+                        f"<div class='t-nota'>{f['que_paso']} (SECOP II)</div>", unsafe_allow_html=True)
+        with c:
+            if st.button("Abrir expediente", icon=":material/description:", type="primary", width="stretch",
+                         key="abrir_sel"):
+                abrir_expediente(f["id_contrato"])
 
 
 def _niveles(r, n):
@@ -304,12 +307,10 @@ def _niveles(r, n):
     titulo(f"De los {num(n)} elegibles, {num(alto)} ({p_alto} %) tienen probabilidad alta",
            "Todos los contratos elegibles del periodo (no solo sus cupos) según su probabilidad de desviación al "
            "firmar. Cada contrato está en un solo nivel, así que las partes suman el 100 %. Si los de probabilidad "
-           "alta no llenan sus cupos, los siguientes son de probabilidad media.")
-    izq, _ = st.columns([1.3, 1])
-    with izq:
-        circular_o_barras(partes, "niveles_bandeja", alto=260)
-        st.markdown(_bajada(f"Total: {num(n)} contratos elegibles (100 %). Porcentajes redondeados para que sumen "
-                            "100."), unsafe_allow_html=True)
+           "alta no llenan sus cupos, los siguientes son de probabilidad media. Porcentajes redondeados para que "
+           "sumen 100.")
+    circular_o_barras(partes, "niveles_bandeja", alto=300, leyenda_abajo=True)
+    st.markdown(_bajada(f"Total: {num(n)} contratos elegibles (100 %)."), unsafe_allow_html=True)
 
 
 def _bajada(texto):

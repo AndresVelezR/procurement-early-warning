@@ -321,10 +321,11 @@ def porcentajes_enteros(valores):
     return base_
 
 
-def circular_o_barras(partes, clave, unidad="contratos", alto=300):
+def circular_o_barras(partes, clave, unidad="contratos", alto=300, leyenda_abajo=False):
     """Una parte de un todo, en circular o en barras horizontales equivalentes (mismos datos, colores y orden).
     partes = [(nombre, cantidad, color, color_del_texto)]. Las categorías deben ser EXCLUYENTES y sumar el total:
-    quien llama lo garantiza (p. ej. niveles por umbral de probabilidad). El selector queda visible encima."""
+    quien llama lo garantiza (p. ej. niveles por umbral de probabilidad). El selector queda visible encima.
+    leyenda_abajo: para columnas angostas (panel lateral), la leyenda va debajo del circular y no le quita ancho."""
     total = sum(x[1] for x in partes)
     forma = filtro("segmented_control", "Forma del gráfico", f"forma_{clave}", ["Circular", "Barras"], "Circular",
                    label_visibility="collapsed", help="Los mismos datos en otra forma.") or "Circular"
@@ -340,7 +341,9 @@ def circular_o_barras(partes, clave, unidad="contratos", alto=300):
             insidetextorientation="horizontal", insidetextfont=dict(color=[x[3] for x in partes], size=14),
             hovertemplate="%{label}: %{customdata} " + unidad + "<extra></extra>"))
         fig.update_layout(height=alto, margin=dict(t=10, b=10, l=10, r=10),
-                          legend=dict(orientation="v", y=0.5, x=1.02, yanchor="middle", traceorder="normal"))
+                          legend=dict(orientation="v", y=-0.04, x=0.5, xanchor="center", yanchor="top",
+                                      traceorder="normal") if leyenda_abajo else
+                          dict(orientation="v", y=0.5, x=1.02, yanchor="middle", traceorder="normal"))
     else:
         fig = go.Figure(go.Bar(
             y=nombres, x=valores, orientation="h", marker=dict(color=[x[2] for x in partes]), width=0.6,
