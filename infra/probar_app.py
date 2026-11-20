@@ -58,7 +58,14 @@ def ficha():
     idc = get(f"{API}/ranking?limite=1")[0]["id_contrato"]
     d = get(f"{API}/contratos/{idc}")
     assert len(d["contribuciones"]) == 35 and d["contrato"]["motivo_1"]
-    return f"{idc}: «{d['contrato']['motivo_1'][:60]}…»"
+    # Efecto de cada dato en puntos de la probabilidad calibrada (lo que dibuja el expediente): uno por variable y
+    # ninguno puede mover la probabilidad más allá de [0, 1].
+    ef = d["efectos"]
+    assert len(ef) == 35, "faltan los efectos en puntos de probabilidad"
+    r = d["contrato"]["riesgo"]
+    assert all(r - 1 - 1e-9 <= x <= r + 1e-9 for x in ef.values()), "efecto fuera de rango"
+    top = max(ef, key=lambda k: abs(ef[k]))
+    return f"{idc}: «{d['contrato']['motivo_1'][:60]}…»; mayor efecto {top} {100 * ef[top]:+.0f} pts"
 
 
 def no_existe():
@@ -283,7 +290,7 @@ prueba("API viva y todos los contratos puntuados", salud)
 prueba("Tablero vivo", lambda: get(f"{TABLERO}/_stcore/health"))
 prueba("Modelo supera a las reglas y al azar (2024)", metricas)
 prueba("Ranking ordenado de mayor a menor riesgo", ranking)
-prueba("Ficha de contrato con explicación", ficha)
+prueba("Ficha de contrato con explicación en puntos de probabilidad", ficha)
 prueba("Contrato inexistente", no_existe)
 prueba("Bandeja de los últimos 7 días (y filtro de alertas)", bandeja)
 prueba("Una sola definición de alerta abierta y totales completos", definiciones)

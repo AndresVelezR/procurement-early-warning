@@ -29,7 +29,7 @@ from sqlalchemy import create_engine, text
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from comun import en_linea, normas, seguimiento  # noqa: E402
 from comun.caracteristicas import CATEGORICAS, NUMERICAS  # noqa: E402
-from comun.puntuacion import puntuar  # noqa: E402
+from comun.puntuacion import efectos_en_probabilidad, puntuar  # noqa: E402
 
 motor = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
 RUTA_MODELO = Path(os.environ.get("DIR_MODELOS", "/modelos")) / "modelo.joblib"
@@ -273,7 +273,8 @@ def contrato(id_contrato: str):
     contrib = uno("SELECT * FROM contribuciones_shap WHERE id_contrato = :i", i=id_contrato) or {}
     contrib.pop("id_contrato", None)
     variables = uno("SELECT * FROM variables_contrato WHERE id_contrato = :i", i=id_contrato) or {}
-    return {"contrato": fila, "contribuciones": contrib, "variables": variables}
+    efectos = efectos_en_probabilidad(fila.get("puntaje_crudo"), contrib, paquete()["calibrador"])
+    return {"contrato": fila, "contribuciones": contrib, "variables": variables, "efectos": efectos}
 
 
 @app.get("/entidades")

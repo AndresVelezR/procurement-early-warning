@@ -360,10 +360,6 @@ def _ventana(q):
     grafico(fig)
 
 
-def _corto(nombre, n=38):
-    return textwrap.shorten(str(nombre), n, placeholder="…")
-
-
 # ====================================================================== 3. PLAN DE AUDITORÍA POR ENTIDAD
 def _clase(dif, n):
     """Clase frente al país (puntos porcentuales): 0 muy por debajo … 4 muy por encima; None sin datos suficientes."""
@@ -651,10 +647,11 @@ def _tabla_entidades(e):
     t = e.sort_values(["de_mas", "alertas_abiertas"], ascending=False).reset_index(drop=True)
     st.session_state["_orden_entidades"] = t["nit_entidad"].tolist()
     st.session_state["_nombres_entidades"] = dict(zip(t["nit_entidad"], t["nombre_entidad"]))
-    v = pd.DataFrame({"Entidad": t["nombre_entidad"], "Departamento": t["departamento"],
+    # «De más» va junto al nombre: es la cifra que cita el titular y el orden de la tabla.
+    v = pd.DataFrame({"Entidad": t["nombre_entidad"], "De más": t["de_mas"].round(),
                       "Desviación": 100 * t["tasa_observada"],
                       "Desviados": [f"{num(a)} de {num(b)}" for a, b in zip(t["desviados_terminados"], t["terminados"])],
-                      "De más": t["de_mas"].round(), "Alertas abiertas": t["alertas_abiertas"]})
+                      "Alertas abiertas": t["alertas_abiertas"], "Departamento": t["departamento"]})
     if st.toggle("Ver todas las columnas", key="todas_entidades",
                  help="Muestra todas las columnas disponibles de las entidades (desplace la tabla a la derecha)."):
         v["Esperables"] = t["esperados_por_tipo"].round(1)
@@ -668,7 +665,7 @@ def _tabla_entidades(e):
     st.dataframe(v, hide_index=True, width="stretch", height=500,
                  key="tabla_entidades", on_select=_clic_tabla_ent, selection_mode="single-row",
                  column_config={
-                     "Entidad": st.column_config.TextColumn(width="medium"),
+                     "Entidad": st.column_config.TextColumn(width="large", help="Nombre completo al pasar el ratón; la columna se puede ensanchar arrastrando su borde."),
                      "Departamento": st.column_config.TextColumn(width="small"),
                      "Desviados": st.column_config.TextColumn(width="small", help="Terminados con adición o prórroga, de "
                                                                                   "sus contratos terminados."),
@@ -736,8 +733,12 @@ def plan():
             titulo("Ninguna entidad con al menos 10 contratos en este alcance")
         else:
             m = e.loc[e["de_mas"].idxmax()]
-            titulo(f"{_corto(m['nombre_entidad'], 34)}: {num(m['de_mas'])} desviaciones más de lo esperable"
-                   if m["de_mas"] > 0 else "Ninguna entidad se desvía más de lo esperable",
+            # Nombre completo (el título se parte en varias líneas si hace falta) y el lugar que el auditor eligió.
+            lugar = (v["dep"] if v["dep"] != "Todos" else f"la región {v['reg']}" if v["reg"] != "Todas"
+                     else "el país")
+            titulo(f"En {lugar}, {m['nombre_entidad']} es la entidad que más supera lo esperable: "
+                   f"{num(m['de_mas'])} desviaciones más"
+                   if m["de_mas"] > 0 else f"En {lugar}, ninguna entidad se desvía más de lo esperable",
                    f"{num(len(e))} entidades con al menos 10 contratos. {AYUDA_DE_MAS} Un clic en una fila muestra "
                    "sus contratos abajo.")
             _tabla_entidades(e)
@@ -1028,18 +1029,24 @@ def _valores(c, va_vivo):
     return va
 
 
-def _etiqueta(var, variables, nombres):
+def _dato(var, variables):
+    """El valor de una característica en ESTE contrato, legible."""
     v = (variables or {}).get(var)
-    n = nombres.get(var, var)
     if vacio(v):
-        return f"{n}: no reportado"
+        return "no reportado"
     if var == "log_precio_base":
-        return f"{n}: $ {millones(math.expm1(v))} M"
+        return f"$ {millones(math.expm1(v))} M"
     if var in ("prov_tasa_hist", "ent_tasa_hist", "descuento_adjudicacion"):
-        return f"{n}: {pct(v)}"
+        return pct(v)
+    if var == "duracion_pactada_dias":
+        return f"{num(v)} días"
     if isinstance(v, float):
-        return f"{n}: {num(v, 0 if abs(v) >= 10 or v == int(v) else 2)}"
-    return f"{n}: {v}"
+        return num(v, 0 if abs(v) >= 10 or v == int(v) else 2)
+    return str(v)
+
+
+def _etiqueta(var, variables, nombres):
+    return f"{nombres.get(var, var)}: {_dato(var, variables)}"
 
 
 def _ejecucion(va, c, tipo):
@@ -1077,29 +1084,52 @@ def _ejecucion(va, c, tipo):
     grafico(fig)
 
 
-def _factores(contrib, variables, nombres, k=5):
-    """Las características que más empujan el riesgo de este contrato (valores SHAP del modelo). Se muestran en la
-    escala interna del modelo (log-odds): sirven para ver dirección y peso relativo, pero NO son puntos porcentuales ni
-    se suman al riesgo calibrado del encabezado (la calibración isotónica transforma el puntaje después)."""
+def _factores(contrib, variables, nombres, efectos, riesgo, k=5):
+    """Qué datos de este contrato pesan más en su probabilidad y cuánto. Se eligen los k de mayor |SHAP| (el orden del
+    modelo) y cada barra muestra su efecto en PUNTOS de la probabilidad calibrada: la probabilidad del contrato menos la
+    que tendría si ese dato no aportara nada (API, comun/puntuacion.efectos_en_probabilidad). Cada dato se mide por
+    separado, así que los puntos no se suman. Devuelve (figura, título-síntesis, explicación corta) o None."""
     s_ = pd.Series({k_: v for k_, v in (contrib or {}).items() if not vacio(v)}, dtype=float)
     if s_.empty:
         return None
-    top = s_.reindex(s_.abs().sort_values(ascending=False).index).head(k)[::-1]
-    maximo = float(top.abs().max()) or 1.0
+    top = s_.reindex(s_.abs().sort_values(ascending=False).index).head(k)
+    ef = pd.Series({v: (efectos or {}).get(v) for v in top.index}, dtype=float)
+    if ef.isna().any():          # sin efectos (API antigua): no se dibuja una escala que el auditor no puede leer
+        return None
+    pts = (100 * ef).round(0)
+    # Orden de lectura: el que más mueve arriba (|puntos|, desempate por |SHAP|).
+    orden = sorted(top.index, key=lambda v: (abs(pts[v]), abs(top[v])))
+    etiquetas = [f"<b>{nombres.get(v, v)}</b><br>en este contrato: {_dato(v, variables)}" for v in orden]
+    x = [pts[v] for v in orden]
     fig = go.Figure(go.Bar(
-        x=top.values, y=[_etiqueta(v, variables, nombres) for v in top.index], orientation="h", width=0.55,
-        marker_color=[PREDICCION if x > 0 else GRIS for x in top.values], cliponaxis=False,
-        text=["▲ sube" if x > 0 else "▼ baja" for x in top.values], textposition="outside",
-        hovertemplate="%{y}<br>Aporte en la escala del modelo: %{x:+.2f}<extra></extra>"))
+        x=x, y=etiquetas, orientation="h", width=0.55, cliponaxis=False,
+        marker_color=[PREDICCION if v > 0 else GRIS for v in x],
+        text=[("≈ 0" if v == 0 else f"{v:+.0f} pts") for v in x], textposition="outside",
+        textfont=dict(size=13, color=TINTA),
+        hovertemplate="%{y}<br>%{x:+.0f} puntos de probabilidad<extra></extra>"))
     fig.add_vline(x=0, line_color=GRIS_OSC, line_width=1)
-    fig.update_layout(height=90 + 46 * len(top), showlegend=False, margin=dict(t=10, r=60, b=50),
-                      xaxis=dict(showticklabels=False, showgrid=False, zeroline=False,
-                                 title="◀ baja la probabilidad · aporte en la escala del modelo · sube la probabilidad ▶",
-                                 range=[min(0, top.min()) - 0.45 * maximo, max(0, top.max()) + 0.45 * maximo]),
+    lim = max(5, max(abs(v) for v in x)) * 1.3
+    fig.update_layout(height=110 + 56 * len(orden), showlegend=False, margin=dict(t=10, r=40, b=50),
+                      xaxis=dict(range=[min(0, min(x)) - (0.35 * lim if min(x) < 0 else 0.05 * lim), max(0, max(x)) + 0.35 * lim],
+                                 ticksuffix=" pts", zeroline=False, showgrid=True, gridcolor=REJILLA,
+                                 title="◀ resta puntos · suma puntos a la probabilidad ▶"),
                       yaxis=dict(automargin=True, title=None, showgrid=False))
-    v0, x0 = top.index[-1], float(top.iloc[-1])           # el de mayor peso (la barra de arriba)
-    texto = f"Lo que más {'sube' if x0 > 0 else 'baja'} su probabilidad: {nombres.get(v0, v0).lower()}"
-    return fig, texto
+    v0 = orden[-1]
+    e0 = float(ef[v0])
+    nombre0 = nombres.get(v0, v0)
+    sin = min(max(riesgo - e0, 0), 1)
+    if abs(pts[v0]) < 1:
+        titulo_ = f"Ningún dato aislado mueve mucho su probabilidad ({pct_riesgo(riesgo)})"
+    elif e0 > 0:
+        titulo_ = (f"Lo que más la sube: {nombre0[0].lower() + nombre0[1:]} ({_dato(v0, variables)}). Sin ese dato, "
+                   f"su probabilidad bajaría de {pct_riesgo(riesgo)} a cerca de {pct(sin)}")
+    else:
+        titulo_ = (f"Lo que más la baja: {nombre0[0].lower() + nombre0[1:]} ({_dato(v0, variables)}). Sin ese dato, "
+                   f"su probabilidad subiría de {pct_riesgo(riesgo)} a cerca de {pct(sin)}")
+    nota = (f"Cada barra dice cuántos puntos suma (turquesa) o resta (gris) ese dato a la probabilidad de "
+            f"{pct_riesgo(riesgo)}, frente a un contrato típico en ese rasgo. Se mide un dato a la vez: los puntos no "
+            "se suman entre sí.")
+    return fig, titulo_, nota
 
 
 def _titular_ejecucion(va, c):
@@ -1206,7 +1236,7 @@ def _encabezado(idc, c, fi, variables, riesgo, vivo):
     st.markdown("".join(chips), unsafe_allow_html=True)
 
 
-def _al_firmar(idc, c, variables, contrib, riesgo, vivo):
+def _al_firmar(idc, c, variables, contrib, riesgo, vivo, efectos=None):
     """Columna izquierda: solo lo que se sabía el día de la firma."""
     st.markdown(f'<div class="columna pred">Predicción al firmar</div><div class="columna-nota">{calculo(c, bool(vivo) and not c)}'
                 '. Usa solo lo que se sabía el día de la firma; no cambia después.</div>', unsafe_allow_html=True)
@@ -1218,14 +1248,15 @@ def _al_firmar(idc, c, variables, contrib, riesgo, vivo):
     if vivo and vivo.get("historial") == "recortado_a_la_firma":
         st.caption("Historial de entidad y contratista reconstruido a la fecha de firma con los contratos de la base.")
     nombres = {x["variable"]: x["nombre"] for x in get("/importancia")}
-    res = _factores(contrib, variables, nombres)
+    res = _factores(contrib, variables, nombres, efectos, riesgo)
     if res is not None:
-        fig, texto = res
-        titulo(texto, "Las 5 características que más empujan la probabilidad de este contrato según el modelo "
-                      "(valores SHAP), con el dato real. Turquesa sube, gris baja. Unidades: log-odds del puntaje del "
-                      "modelo antes de calibrar (verificado: suman exactamente ese puntaje). Por eso el largo compara su "
-                      "peso entre sí, pero no son puntos porcentuales y no se suman a la probabilidad de arriba, que pasa "
-                      "por una calibración. Muestran asociación, no causa: indican qué revisar en el expediente.")
+        fig, texto, nota = res
+        titulo(texto, "Los 5 datos que más pesan en la probabilidad de este contrato según el modelo (valores SHAP), "
+                      "con su valor real. Cada barra es el cambio, en puntos, entre la probabilidad del contrato y la que "
+                      "tendría si ese dato no aportara nada (como en un contrato típico en ese rasgo). Se calcula un dato "
+                      "a la vez y la calibración del modelo va por escalones: por eso dos datos pueden mover lo mismo y "
+                      "los puntos no se suman. Muestran asociación, no causa: indican qué revisar en el expediente.")
+        st.markdown(_bajada(nota), unsafe_allow_html=True)
         grafico(fig)
     habitual = tasa_habitual()
     titulo("Historial a la fecha de firma",
@@ -1326,6 +1357,7 @@ def _mostrar(idc, vivo=None):
     fi = (vivo or {}).get("ficha") or {}
     variables = (db or {}).get("variables") or (vivo or {}).get("variables") or {}
     contrib = (db or {}).get("contribuciones") or (vivo or {}).get("contribuciones")
+    efectos = (db or {}).get("efectos") or (vivo or {}).get("efectos")
     va = _valores(c, (vivo or {}).get("valores"))
     tipo = c.get("tipo_de_contrato") or variables.get("tipo_de_contrato")
     riesgo = c["riesgo"] if c else vivo["riesgo"]
@@ -1337,7 +1369,7 @@ def _mostrar(idc, vivo=None):
     _encabezado(idc, c, fi, variables, riesgo, vivo)
     izq, der = st.columns(2, gap="large")
     with izq:
-        _al_firmar(idc, c, variables, contrib, riesgo, vivo)
+        _al_firmar(idc, c, variables, contrib, riesgo, vivo, efectos)
     with der:
         _despues(c, va, tipo, vivo)
     if variables:
