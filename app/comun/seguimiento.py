@@ -95,13 +95,28 @@ def historial_vivo(cx, tipo_actor, actor, columna, antes_de, corte):
     antes_de = antes_de or "2100-01-01"
     foto = cx.execute(text("SELECT contratos, desviaciones FROM historial_actores WHERE tipo_actor = :t AND actor = :a"),
                       {"t": tipo_actor, "a": actor}).first()
+    recorte_c = recorte_d = 0
+    if foto and str(antes_de)[:10] < str(corte)[:10]:
+        # Firma ANTERIOR al corte (p. ej. un contrato publicado tarde): la foto ya trae contratos firmados y
+        # desviaciones conocidas entre la firma y el corte. Se descuentan para no mirar el futuro (misma regla de
+        # refined.py: la desviación cuenta desde t_spark). Solo quedan fuera los contratos que no están en la base.
+        recorte_c = cx.execute(text(f"""SELECT count(*) FROM contratos_riesgo WHERE origen = 'corte' AND {columna} = :a
+                                        AND fecha_de_firma >= CAST(:f AS timestamp)
+                                        AND fecha_de_firma < CAST(:corte AS timestamp)"""),
+                               {"a": actor, "f": antes_de, "corte": corte}).scalar()
+        recorte_d = cx.execute(text(f"""SELECT count(*) FROM desviaciones_observadas o JOIN contratos_riesgo c
+                                        USING (id_contrato) WHERE c.{columna} = :a
+                                        AND o.t_spark >= CAST(:f AS timestamp) AND o.t_spark < CAST(:corte AS timestamp)"""),
+                               {"a": actor, "f": antes_de, "corte": corte}).scalar()
     nuevos = cx.execute(text(f"""SELECT count(*) FROM contratos_riesgo WHERE origen = 'diario' AND {columna} = :a
                                  AND fecha_de_firma < CAST(:f AS timestamp)"""), {"a": actor, "f": antes_de}).scalar()
     desv = cx.execute(text(f"""SELECT count(*) FROM desviaciones_observadas o JOIN contratos_riesgo c USING (id_contrato)
                                WHERE c.{columna} = :a AND o.t_viva < CAST(:f AS timestamp)
                                  AND (o.t_spark IS NULL OR o.t_spark >= CAST(:corte AS timestamp))"""),
                       {"a": actor, "f": antes_de, "corte": corte}).scalar()
-    return (int(foto[0] or 0) if foto else 0) + int(nuevos), (int(foto[1] or 0) if foto else 0) + int(desv)
+    contratos = (int(foto[0] or 0) if foto else 0) - int(recorte_c) + int(nuevos)
+    desviaciones = (int(foto[1] or 0) if foto else 0) - int(recorte_d) + int(desv)
+    return max(contratos, 0), max(min(desviaciones, max(contratos, 0)), 0)
 
 
 def _paginar(secop, dataset, select, where, log=None):

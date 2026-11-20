@@ -182,8 +182,8 @@ def _filtros_sql(anio, tipo, departamento, solo_vigentes, estado=None):
     cond, p = ["1=1"], {}
     if estado == "alerta":          # aún sin adición ni prórroga: donde el auditor todavía llega a tiempo
         cond.append("NOT ya_desviado")
-    elif estado == "abierto":       # en ejecución y aún sin adición ni prórroga
-        cond.append("censurado = 1 AND NOT ya_desviado")
+    elif estado == "abierto":       # alerta abierta: en ejecución, riesgo alto y aún sin adición ni prórroga (la misma
+        cond.append("censurado = 1 AND NOT ya_desviado AND riesgo >= 0.5")   # definición que cuentan /territorio y /entidades)
     elif estado == "desviado":
         cond.append("ya_desviado")
     elif estado == "tope":          # adición > 50 % en SMMLV donde aplica la Ley 80 (comun/normas.py)
@@ -227,7 +227,12 @@ def ranking(anio: Optional[int] = None, tipo: Optional[str] = None, departamento
         where += " AND nit_entidad = :nit"
         p["nit"] = nit
     return consulta(f"SELECT {COLS_LISTA} FROM v_contratos WHERE {where} "
-                    f"ORDER BY riesgo DESC, puntaje_crudo DESC LIMIT :limite", limite=limite, **p)
+                    f"ORDER BY {ORDEN_RIESGO} LIMIT :limite", limite=limite, **p)
+
+
+# Orden reproducible: la calibración isotónica deja empates en el riesgo; se desempata con el puntaje crudo y el ID,
+# así la misma consulta sobre el mismo corte devuelve siempre la misma lista.
+ORDEN_RIESGO = "riesgo DESC, puntaje_crudo DESC, id_contrato"
 
 
 @app.get("/bandeja")
@@ -240,8 +245,10 @@ def bandeja(dias: int = Query(7, ge=1, le=90), tipo: Optional[str] = None, depar
     where, p = _extra(where, p, modalidad, deps=deps)
     ventana = "llegada >= (SELECT max(coalesce(cargado, fecha_de_firma)) FROM contratos_riesgo) - make_interval(days => :dias)"
     filas = consulta(f"""SELECT {COLS_LISTA} FROM v_contratos WHERE {where} AND {ventana}
-                         ORDER BY riesgo DESC LIMIT :limite""", dias=dias, limite=limite, **p)
+                         ORDER BY {ORDEN_RIESGO} LIMIT :limite""", dias=dias, limite=limite, **p)
+    # El resumen cuenta TODOS los que cumplen los filtros, no solo las filas devueltas (`limite`).
     resumen = uno(f"""SELECT count(*) AS firmados, min(llegada) AS desde, max(llegada) AS hasta,
+                             avg(riesgo) AS riesgo_medio, sum(riesgo) AS riesgo_suma,
                              count(*) FILTER (WHERE riesgo >= 0.5) AS riesgo_alto,
                              count(*) FILTER (WHERE ya_desviado) AS ya_desviados,
                              count(*) FILTER (WHERE origen = 'diario' AND fecha_de_firma < cargado - interval '3 days')
@@ -271,7 +278,11 @@ def entidades(limite: int = Query(50, le=1000), min_contratos: int = 20, anio: O
     riesgo alto y aún sin desviación: donde una auditoría todavía llega a tiempo)."""
     where, p = _filtros_sql(anio, tipo, departamento, False)
     where, p = _extra(where, p, modalidad, desde, hasta, deps)
+    # esperados_por_tipo: desviaciones que tendría la entidad si cada contrato terminado se desviara como el país en su
+    # tipo de contrato (con los mismos filtros). Compara sin castigar a quien firma muchas obras o interventorías.
     return consulta(f"""
+        WITH tasas AS (SELECT tipo_de_contrato, avg(y) AS tasa_tipo FROM v_contratos
+                       WHERE {where} AND censurado = 0 GROUP BY 1)
         SELECT nit_entidad, mode() WITHIN GROUP (ORDER BY nombre_entidad) AS nombre_entidad,   -- el más usado con ese NIT
                mode() WITHIN GROUP (ORDER BY departamento) AS departamento,   -- el más frecuente, no el último alfabético
                count(*) AS contratos, avg(riesgo) AS riesgo_medio,
@@ -285,8 +296,9 @@ def entidades(limite: int = Query(50, le=1000), min_contratos: int = 20, anio: O
                count(*) FILTER (WHERE ya_desviado) AS ya_desviados,
                count(*) FILTER (WHERE excede_tope) AS excede_tope,
                count(*) FILTER (WHERE percentil_en_anio >= 0.9) AS contratos_top10,
-               sum(valor_inicial) AS valor_inicial_total
-        FROM v_contratos WHERE {where} GROUP BY nit_entidad HAVING count(*) >= :m
+               sum(valor_inicial) AS valor_inicial_total,
+               sum(t.tasa_tipo) FILTER (WHERE censurado = 0) AS esperados_por_tipo
+        FROM v_contratos LEFT JOIN tasas t USING (tipo_de_contrato) WHERE {where} GROUP BY nit_entidad HAVING count(*) >= :m
         ORDER BY alertas_abiertas DESC, riesgo_medio DESC LIMIT :l""", m=min_contratos, l=limite, **p)
 
 
@@ -301,10 +313,45 @@ def entidad(nit: str):
 
 
 @app.get("/entidades/{nit}/contratos")
-def contratos_de_entidad(nit: str, limite: int = Query(400, le=2000)):
-    """Contratos de una entidad para su línea de tiempo: firma, fin pactado, prórroga, adiciones, riesgo y estado."""
-    return consulta(f"""SELECT {COLS_LISTA}, fin_pactado, primera_adicion_valor
-                        FROM v_contratos WHERE nit_entidad = :n ORDER BY fecha_de_firma DESC LIMIT :l""", n=nit, l=limite)
+def contratos_de_entidad(nit: str, limite: int = Query(400, le=2000), tipo: Optional[str] = None,
+                         modalidad: Optional[str] = None, desde: Optional[str] = None, hasta: Optional[str] = None):
+    """Contratos de una entidad para su línea de tiempo (con los mismos filtros de la tabla de entidades): primero los
+    en ejecución, luego los más recientes. `total` dice cuántos cumplen los filtros aunque se devuelvan menos."""
+    where, p = _filtros_sql(None, tipo, None, False)
+    where, p = _extra(where, p, modalidad, desde, hasta)
+    where += " AND nit_entidad = :n"
+    total = uno(f"SELECT count(*) AS n, count(*) FILTER (WHERE censurado = 1) AS vigentes FROM v_contratos WHERE {where}",
+                n=nit, **p)
+    filas = consulta(f"""SELECT {COLS_LISTA}, fin_pactado, primera_adicion_valor FROM v_contratos WHERE {where}
+                         ORDER BY censurado DESC, fecha_de_firma DESC LIMIT :l""", n=nit, l=limite, **p)
+    return {"total": total["n"], "vigentes": total["vigentes"], "contratos": filas}
+
+
+@app.get("/proveedores/{seudonimo}")
+def proveedor(seudonimo: str, antes_de: Optional[str] = None):
+    """Perfil de un contratista por su identificador seudonimizado (el documento real nunca está en la base).
+    Con `antes_de` (fecha de firma de un contrato) separa lo que se conocía en ese momento de lo que vino después."""
+    base = "FROM v_contratos WHERE documento_proveedor = :s"
+    resumen = uno(f"""SELECT count(*) AS contratos, count(DISTINCT nit_entidad) AS entidades,
+                             count(DISTINCT departamento) AS departamentos,
+                             min(fecha_de_firma) AS primera_firma, max(fecha_de_firma) AS ultima_firma,
+                             count(*) FILTER (WHERE censurado = 0) AS terminados,
+                             count(*) FILTER (WHERE censurado = 0 AND y = 1) AS desviados_terminados,
+                             count(*) FILTER (WHERE censurado = 1) AS vigentes,
+                             count(*) FILTER (WHERE censurado = 1 AND riesgo >= 0.5 AND NOT ya_desviado) AS alertas_abiertas,
+                             count(*) FILTER (WHERE excede_tope) AS excede_tope,
+                             sum(valor_inicial) AS valor_inicial_total,
+                             count(*) FILTER (WHERE fecha_de_firma < CAST(:f AS timestamp)) AS previos,
+                             count(*) FILTER (WHERE fecha_de_firma < CAST(:f AS timestamp) AND ya_desviado
+                                              AND fecha_desviacion < CAST(:f AS timestamp)) AS previos_desviados_conocidos
+                      {base}""", s=seudonimo, f=antes_de or "2100-01-01")
+    if not resumen or not resumen["contratos"]:
+        raise HTTPException(404, "Contratista sin contratos en la base")
+    anual = consulta(f"""SELECT anio_firma, count(*) AS contratos, count(*) FILTER (WHERE censurado = 0) AS terminados,
+                                count(*) FILTER (WHERE censurado = 0 AND y = 1) AS desviados
+                         {base} GROUP BY 1 ORDER BY 1""", s=seudonimo)
+    contratos = consulta(f"SELECT {COLS_LISTA} {base} ORDER BY fecha_de_firma DESC LIMIT 300", s=seudonimo)
+    return {"resumen": resumen, "por_anio": anual, "contratos": contratos}
 
 
 @app.get("/serie")
@@ -400,13 +447,24 @@ def puntuar_en_vivo(c: dict, secop, sal: str, proceso: Optional[dict] = None) ->
     ficha = en_linea.ficha_basica(c, proceso)
     prov = en_linea.seudonimo(c.get("documento_proveedor"), sal)
     corte = uno("SELECT valor #>> '{}' AS f FROM metadatos WHERE clave = 'fecha_corte'")["f"]
-    with motor.connect() as cx:
-        var["prov_contratos_previos"], var["prov_desviaciones_previas"] = seguimiento.historial_vivo(
-            cx, "prov", prov, "documento_proveedor", ficha["fecha_de_firma"], corte)
-        var["ent_contratos_previos"], var["ent_desviaciones_previas"] = seguimiento.historial_vivo(
-            cx, "ent", ficha["nit_entidad"], "nit_entidad", ficha["fecha_de_firma"], corte)
+    HIST = ("prov_contratos_previos", "prov_desviaciones_previas", "ent_contratos_previos", "ent_desviaciones_previas")
+    # La foto del historial está tomada AL CORTE. Para una firma anterior al corte, si el contrato ya se puntuó al
+    # corte se usa su historial calculado por Spark a la fecha de firma (exacto); si no, historial_vivo recorta la foto
+    # a la fecha de firma con los contratos y desviaciones de la base.
+    anterior = bool(ficha.get("fecha_de_firma")) and str(ficha["fecha_de_firma"])[:10] < str(corte)[:10]
+    guardado = uno(f"SELECT {', '.join(HIST)} FROM variables_contrato WHERE id_contrato = :i",
+                   i=ficha.get("id_contrato")) if anterior else None
+    if guardado:
+        var.update(guardado)
+    else:
+        with motor.connect() as cx:
+            var["prov_contratos_previos"], var["prov_desviaciones_previas"] = seguimiento.historial_vivo(
+                cx, "prov", prov, "documento_proveedor", ficha["fecha_de_firma"], corte)
+            var["ent_contratos_previos"], var["ent_desviaciones_previas"] = seguimiento.historial_vivo(
+                cx, "ent", ficha["nit_entidad"], "nit_entidad", ficha["fecha_de_firma"], corte)
     r = puntuar([var], paquete())[0]
-    return {"fuente": "en_vivo", "ficha": ficha, **r}
+    historial = "spark_a_la_firma" if guardado else "recortado_a_la_firma" if anterior else "al_corte_mas_nuevos"
+    return {"fuente": "en_vivo", "ficha": ficha, "historial": historial, **r}
 
 
 def desenlace(secop, id_contrato: str) -> dict:
