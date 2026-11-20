@@ -54,26 +54,26 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 
 ```bash
 ./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
-./infra/probar_app.sh     # 24 pruebas de humo (25 si el acceso HTTPS está activo)
+./infra/probar_app.sh     # 25 pruebas de humo (26 si el acceso HTTPS está activo)
 ./infra/apagar_app.sh     # apaga para no gastar créditos
 ```
 
 **Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
 (Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
-**Dos vistas en el tablero:** la del auditor, en el orden en que decide:
-- **Revisión:** la cola de la semana con un selector de cupos y los elegibles, es decir, los contratos que llegaron y
-  aún no tienen adición ni prórroga. Muestra las desviaciones que se esperan con esa lista frente al azar.
-- **Expediente:** separa lo que se sabía al firmar (riesgo, por qué y el historial de la entidad y del contratista)
-  de lo que pasó después (valor y plazo en SECOP II). Desde ahí se abre el historial del contratista.
-- **Territorios:** mapa y entidades frente a lo esperable para sus tipos de contrato, con el detalle de cada
-  entidad.
-- **Evidencia:** lo que habría encontrado esta forma de priorizar en 2024 y en 2025-2026, frente a una regla simple
-  y al azar, con cuatro casos reales.
+**Dos vistas en el tablero:** la del auditor, con tres pestañas en el orden en que decide:
+- **Bandeja de entrada:** la probabilidad estimada de cada contrato elegible (llegó en el periodo y aún no tiene
+  adición ni prórroga), de mayor a menor, con un selector de cupos. Al elegir una fila se ve al lado la probabilidad,
+  cuándo se calculó, qué significa «desviación» y el acceso al expediente. Los filtros y la fila se conservan al volver.
+- **Expediente:** separa la predicción al firmar (en turquesa: probabilidad, por qué y el historial de la entidad y del
+  contratista) del resultado observado después (en tinta: valor y plazo en SECOP II). Desde ahí se abre el historial
+  del contratista.
+- **Territorios y entidades:** mapa y entidades frente a lo esperable para sus tipos de contrato, con el detalle de
+  cada entidad.
 
-La vista técnica (entrenamiento y prueba, modelo en uso, impacto, casos, costo-beneficio, datos y arquitectura) está
-oculta y se abre con el engranaje o con `?vista=tecnica`. La validación con usuarios sigue el protocolo de
-[docs/prueba_usabilidad.md](docs/prueba_usabilidad.md).
+La vista técnica (resultados en 2024 y 2025 frente a una regla y al azar, entrenamiento y prueba, modelo en uso,
+impacto, casos, costo-beneficio, datos y arquitectura) está oculta y se abre con el engranaje o con `?vista=tecnica`.
+La validación con usuarios sigue el protocolo de [docs/prueba_usabilidad.md](docs/prueba_usabilidad.md).
 
 ## Estructura
 
