@@ -19,7 +19,8 @@ import streamlit as st
 
 from base import *  # noqa: F401,F403
 from base import tarjeta  # noqa: E402
-from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_RIESGO, AYUDA_TOPE, AYUDA_VALOR_INICIAL, CLASES_TASA, EJE, GRIS,
+from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_RIESGO, AYUDA_TOPE, AYUDA_VALOR_HOY, AYUDA_VALOR_INICIAL, CLASES_TASA, EJE,
+                  GRIS,
                   GRIS_CLARO, GRIS_OSC, MARCA, NARANJAS, NIVEL_COLOR, PAGINAS, REJILLA, ROJO, TENUE, TINTA, TINTA_2,
                   VACIO, AZUL, abrir_expediente, chip, chip_nivel, consultar_vivo, fecha, filtro, geojson_departamentos,
                   get, get_opcional, grafico, jurisdiccion, millones, nivel, num, pct, pct_riesgo, pesos, poner, post,
@@ -152,14 +153,15 @@ def revision():
     # Titular declarativo: lo robusto es la razón frente al azar (el orden); la cifra absoluta tiende a quedarse corta.
     titulo(f"Estos {k_ef} contratos concentran {num(veces, 1)} veces las desviaciones que daría escoger al azar"
            if veces else f"Los {k_ef} contratos con mayor probabilidad de desviación", AYUDA_ESPERADAS, nivel_titulo=3)
-    partes = [f"Población: {num(n)} contratos elegibles que llegaron a SECOP II del {fecha(r['desde'])} al "
-              f"{fecha(r['hasta'])} y aún no tienen adición ni prórroga",
-              f"esperadas en la lista {num(esperadas, 1)}; al azar {num(azar, 1)}"]
+    # Se recalcula con cada filtro y con cada actualización diaria (6:00 y 16:00).
+    texto = (f"<b>{num(n)} contratos por revisar</b>: llegaron a SECOP II del {fecha(r['desde'])} al "
+             f"{fecha(r['hasta'])} y aún no tienen adición ni prórroga. Si revisa estos {k_ef}, se esperan unas "
+             f"{num(esperadas, 1)} desviaciones; escogiendo {k_ef} al azar, unas {num(azar, 1)}.")
     if n < k:
-        partes.append(f"sobran {k - n} cupos")
+        texto += f" Solo hay {num(n)} elegibles: sobran {k - n} cupos."
     elif alto < k_ef:
-        partes.append(f"los últimos {k_ef - alto} cupos van a probabilidad media o baja")
-    st.markdown(_bajada(" · ".join(partes) + "."), unsafe_allow_html=True)
+        texto += f" Solo {alto} de los {k_ef} tienen probabilidad alta (50 % o más)."
+    st.markdown(_bajada(texto), unsafe_allow_html=True)
 
     izq, der = st.columns([2.6, 1], gap="medium")
     with izq:
@@ -167,7 +169,7 @@ def revision():
                "Ordenados de mayor a menor probabilidad de desviación, estimada con lo que se sabía el día de la firma "
                "(empates: puntaje sin calibrar e ID). Seleccione una fila para ver su detalle a la derecha.")
         cortas = ["puesto", "riesgo_pct", "nombre_entidad", "tipo_de_contrato"] + \
-                 (["departamento"] if sel["departamento"].nunique() > 1 else []) + ["valor_inicial_m", "motivo_1"]
+                 (["departamento"] if sel["departamento"].nunique() > 1 else []) + ["valor_actual_m", "motivo_1"]
         elegido = tabla_contratos(sel, "revision", cortas=cortas, alto=min(38 + 35 * k_ef, 560), al_elegir="devolver")
     # La fila elegida se guarda fuera del widget: al volver del expediente el panel sigue mostrando ese contrato.
     if elegido:
@@ -203,16 +205,16 @@ def _panel_fila(f, elegida):
         st.markdown(f"<div class='t-et'>Probabilidad de desviación</div><div class='t-val pred'>"
                     f"{pct_riesgo(f['riesgo'])}</div><div class='t-nota'>{chip_nivel(f['riesgo'])}</div>",
                     unsafe_allow_html=True, help=AYUDA_RIESGO)
-        st.markdown(f"<div class='t-nota'>{calculo(f.to_dict())}. Usa solo datos del día de la firma.</div>",
-                    unsafe_allow_html=True)
         if not vacio(f.get("motivo_1")):
             st.markdown(f"<div class='anota'>Lo que más la sube: {f['motivo_1']}</div>", unsafe_allow_html=True)
-        st.markdown(f"<div class='definicion'><b>Desviación:</b> {DEFINICION_DESVIACION}</div>", unsafe_allow_html=True)
-        st.markdown(f"<div class='columna obs' style='margin-top:.8rem'>Resultado observado hoy</div>"
-                    f"<div class='t-nota'>{f['que_paso']} (SECOP II)</div>", unsafe_allow_html=True)
         if st.button("Abrir expediente", icon=":material/description:", type="primary", width="stretch",
                      key="abrir_sel"):
             abrir_expediente(f["id_contrato"])
+        with st.expander("Más detalle", expanded=False):
+            st.markdown(f"<div class='t-nota'>{calculo(f.to_dict())}. Usa solo datos del día de la firma.</div>"
+                        f"<div class='definicion'><b>Desviación:</b> {DEFINICION_DESVIACION}</div>"
+                        f"<div class='columna obs' style='margin-top:.6rem'>Resultado observado hoy</div>"
+                        f"<div class='t-nota'>{f['que_paso']} (SECOP II)</div>", unsafe_allow_html=True)
 
 
 def _niveles(r, n):
@@ -249,10 +251,17 @@ def _curva_cupos(d, k, medio, n):
                       xaxis=dict(title="Puesto en la cola (turquesa: dentro de sus cupos)", showgrid=False),
                       yaxis=dict(title="Probabilidad al firmar (%)", tickformat=".0%", range=[0, 1.05]))
     r1, rk = float(g["riesgo"].iloc[0]), float(g["riesgo"].iloc[min(k, len(g)) - 1])
-    titulo(f"Del puesto 1 al {k}, la probabilidad baja de {pct_riesgo(r1)} a {pct_riesgo(rk)}",
-           "Cada barra es un contrato de la cola, en orden. En turquesa, los que caben en sus cupos. La línea punteada "
-           "es lo que rinde un cupo si se escoge al azar. Mientras las barras sigan muy por encima de la línea, un cupo "
-           "más todavía rinde. Un clic en una barra abre el expediente.")
+    # ¿Conviene ampliar los cupos? Sí mientras el último cupo siga claramente por encima de escoger al azar.
+    if rk >= 1.25 * medio:
+        t = (f"¿Más cupos? Todavía rinden: el puesto {k} tiene {pct_riesgo(rk)}, por encima del {pct(medio)} de un "
+             "contrato al azar")
+    else:
+        t = (f"¿Más cupos? Ya rinden poco: el puesto {k} tiene {pct_riesgo(rk)}, cerca del {pct(medio)} de un "
+             "contrato al azar")
+    titulo(t, f"Cada barra es un contrato de la cola, en orden de probabilidad (el primero tiene {pct_riesgo(r1)}). "
+              "En turquesa, los que caben en sus cupos; en gris, los siguientes. La línea punteada es la probabilidad "
+              "promedio de todos los elegibles, lo que da escoger un contrato al azar. Si las barras grises siguen muy "
+              "por encima de la línea, vale la pena ampliar los cupos. Un clic en una barra abre el expediente.")
     ev = grafico(fig, clave="g_cupos")
     puntos = (ev or {}).get("selection", {}).get("points", []) if ev else []
     if puntos:
@@ -898,7 +907,7 @@ def _linea_tiempo(nit, fila, q):
             abrir_expediente(lista[i])
     titulo("Los mismos contratos en tabla", "Seleccione una fila para abrir su expediente.")
     tabla_contratos(tabla, f"ent_{nit}", alto=360,
-                    cortas=["riesgo_pct", "tipo_de_contrato", "fecha_de_firma", "valor_inicial_m", "que_paso"])
+                    cortas=["riesgo_pct", "tipo_de_contrato", "fecha_de_firma", "valor_actual_m", "que_paso"])
 
 
 # ====================================================================== 4. EXPEDIENTE DEL CONTRATO
@@ -963,8 +972,8 @@ def _valores(c, va_vivo):
     else:
         ini = c.get("valor_inicial")
         tiene = (c.get("n_adiciones_valor") or 0) > 0
-        act = c.get("valor_actual") if tiene else ini
-        va = {"valor_inicial": ini, "valor_actual": act, "pct_valor": c.get("pct_valor_adicionado"),
+        act = c.get("valor_actual") if tiene else (c.get("valor_actual") or ini)
+        va = {"valor_inicial": ini, "valor_inicial_fuente": c.get("valor_inicial_fuente"), "valor_actual": act, "pct_valor": c.get("pct_valor_adicionado"),
               "pct_valor_smmlv": c.get("pct_valor_smmlv"), "plazo_inicial_dias": c.get("duracion_pactada_dias"),
               "dias_prorroga": c.get("dias_adicionados") or 0, "pct_plazo": c.get("pct_plazo_adicionado"),
               "tope": c.get("tope") or {}, "con_adicion": tiene}
@@ -1202,7 +1211,7 @@ def _despues(c, va, tipo, vivo):
                 f'<div class="columna-nota">{fuente}. No entra al modelo.</div>', unsafe_allow_html=True)
     titulo(_titular_ejecucion(va, c),
            "Lo que registra SECOP II después de la firma. No entra al modelo: el riesgo de la izquierda se calculó sin "
-           "conocer nada de esto. Valor inicial = precio base menos el descuento de adjudicación.")
+           "conocer nada de esto. " + AYUDA_VALOR_HOY)
     ini, act = va.get("valor_inicial"), va.get("valor_actual")
     plazo, dias = va.get("plazo_inicial_dias"), va.get("dias_prorroga") or 0
     k = st.columns(2)
@@ -1210,10 +1219,14 @@ def _despues(c, va, tipo, vivo):
     if not va["comparable"]:
         val, nota = "No comparable", "el precio base cubre varios contratos (lotes)"
     elif adiciono:
-        val, nota = f"$ {millones(act)} M", f"inicial $ {millones(ini)} M · +$ {millones(act - ini)} M"
+        base = " (precio base: sin adjudicación en SECOP)" if va.get("valor_inicial_fuente") == "precio_base" else ""
+        val, nota = f"$ {millones(act)} M", f"al firmar $ {millones(ini)} M{base} · +$ {millones(act - ini)} M"
+    elif not vacio(act):
+        val, nota = f"$ {millones(act)} M", "valor en SECOP II, sin adiciones"
     else:
-        val, nota = (f"$ {millones(ini)} M" if not vacio(ini) else "—"), "valor inicial, sin adición"
-    tarjeta("Valor hoy" if adiciono else "Valor", val, nota, AYUDA_VALOR_INICIAL + " M = millones de pesos.", k[0])
+        val, nota = "Sin dato", "SECOP II no reporta valor ni precio base"
+    tarjeta("Valor hoy" if adiciono else "Valor del contrato", val, nota,
+            AYUDA_VALOR_HOY + " " + AYUDA_VALOR_INICIAL + " M = millones de pesos.", k[0])
     tarjeta("Plazo hoy" if dias else "Plazo", f"{num(plazo + dias)} días" if not vacio(plazo) else "Sin dato",
             (f"pactado {num(plazo)} · +{num(dias)} de prórroga" if dias else "pactado, sin prórroga")
             if not vacio(plazo) else "el contrato no reportó plazo",
@@ -1365,7 +1378,7 @@ def evidencia():
                f"Regla con que se escogió: {x['regla'].lower()}. Riesgo del modelo de evaluación (entrenado con "
                "2021–2022, el mismo de las barras de arriba).")
         st.markdown(_bajada(f"{x['entidad'].title()} · {x['tipo']} por {x['modalidad'].lower()} · {x['departamento']} · "
-                            f"firmado el {fecha(x['fecha_de_firma'])} · valor inicial $ {millones(x['valor_inicial'])} M"),
+                            f"firmado el {fecha(x['fecha_de_firma'])} · valor al firmar $ {millones(x['valor_inicial'])} M"),
                     unsafe_allow_html=True)
         a, b = st.columns(2, gap="large")
         a.markdown("**Lo que subió su riesgo**\n" + "\n".join(f"- {t}" for t in x["suben"]))

@@ -208,8 +208,13 @@ AYUDA_ESTADO = ("Lo que registra SECOP II después de la firma (se revisa dos ve
                 "el tope legal»: la adición pasa del 50 % del valor inicial medido en salarios mínimos (Ley 80, art. 40).")
 AYUDA_MOTIVO = ("La característica del contrato que más sube su riesgo según el modelo (valores SHAP), escrita con una "
                 "plantilla fija y el dato real. No la redacta una IA.")
-AYUDA_VALOR_INICIAL = ("Precio base del proceso menos el descuento con que se adjudicó: lo que se firmó. SECOP II no "
-                       "publica el valor inicial aparte, porque el campo «valor del contrato» se actualiza con cada adición.")
+AYUDA_VALOR_INICIAL = ("Valor con que se firmó el contrato. SECOP II no lo publica aparte, porque su campo «valor del "
+                       "contrato» se sobrescribe con cada adición; se reconstruye con el proceso: precio base menos el "
+                       "descuento con que se adjudicó. Si el proceso no pasó por adjudicación formal (contratación directa, "
+                       "régimen especial), SECOP publica el valor adjudicado como 0; ese 0 no es un valor, y se usa el "
+                       "precio base, que en esas modalidades es la cuantía firmada.")
+AYUDA_VALOR_HOY = ("Valor del contrato que publica SECOP II hoy, tal cual. Si hubo adiciones en valor, ya las incluye; si "
+                   "no, es el valor con que se firmó.")
 AYUDA_ALERTAS = ("Contratos todavía en ejecución, con riesgo alto (50 % o más) y que aún no tienen adición ni prórroga: "
                  "donde una auditoría todavía llega a tiempo.")
 AYUDA_TOPE = ("Contratos cuya adición en valor pasa del 50 % del valor inicial medido en salarios mínimos (Ley 80 de "
@@ -449,9 +454,9 @@ def config_columnas():
         "nivel": st.column_config.TextColumn("Nivel", help=AYUDA_NIVEL.format(habitual=pct(tasa_habitual())), width="small"),
         "nombre_entidad": st.column_config.TextColumn("Entidad", width="medium", help="Entidad pública que firmó."),
         "tipo_de_contrato": st.column_config.TextColumn("Tipo", help="Tipo de contrato según SECOP II."),
-        "valor_inicial_m": st.column_config.NumberColumn("Valor inicial (M$)", format="%.0f", help=AYUDA_VALOR_INICIAL),
-        "valor_actual_m": st.column_config.NumberColumn("Valor hoy (M$)", format="%.0f",
-                                                        help="Valor del contrato hoy en SECOP II (incluye las adiciones)."),
+        "valor_inicial_m": st.column_config.NumberColumn("Valor al firmar (M$)", format="%.0f", help=AYUDA_VALOR_INICIAL),
+        "valor_actual_m": st.column_config.NumberColumn("Valor hoy en SECOP II (M$)", format="%.0f",
+                                                        help=AYUDA_VALOR_HOY + " M$ = millones de pesos."),
         "que_paso": st.column_config.TextColumn("Qué ha pasado", width="medium", help=AYUDA_ESTADO),
         "departamento": st.column_config.TextColumn("Departamento", help="Departamento de la entidad según SECOP II."),
         "modalidad_de_contratacion": st.column_config.TextColumn("Modalidad", help="Cómo se escogió al contratista."),
@@ -490,8 +495,8 @@ def _estilo_tabla(df):
     return s
 
 
-CORTAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_inicial_m", "que_paso"]
-TODAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_inicial_m", "valor_actual_m", "que_paso",
+CORTAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_actual_m", "que_paso"]
+TODAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_actual_m", "valor_inicial_m", "que_paso",
          "departamento", "modalidad_de_contratacion", "fecha_de_firma", "llegada", "duracion_pactada_dias", "motivo_1",
          "motivo_2", "motivo_3", "id_contrato"]
 
