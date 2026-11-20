@@ -189,6 +189,49 @@ def variables(contrato: dict, proceso: dict | None) -> dict:
     }
 
 
+# ------------------------------------------------------------------ lo que se MUESTRA (no son variables del modelo)
+def duracion_contrato_dias(texto) -> float | None:
+    """Plazo pactado que registra el CONTRATO («56 Dia(s)», «2 Mes(es)», «1 Año(s)»; campo duraci_n_del_contrato).
+    Las prórrogas no lo cambian: van en dias_adicionados. Se usa para mostrar el plazo cuando el proceso no lo reporta
+    (duración 0 = «no reportada»), con el mismo tope de plausibilidad que la variable del modelo."""
+    m = re.match(r"([\d.,]+)\s*([^\W\d_]+)", _texto(texto) or "")
+    if not m:
+        return None
+    try:
+        n = float(m.group(1).replace(",", "."))
+    except ValueError:
+        return None
+    u = m.group(2).lower()
+    factor = 1 if u.startswith(("dia", "día")) else 7 if u.startswith("semana") else 30 if u.startswith("mes") else \
+        365 if u.startswith("año") else 1 / 24 if u.startswith("hora") else None
+    d = math.ceil(n * factor) if factor else None
+    return float(d) if d and 0 < d <= DURACION_MAX else None
+
+
+def valor_al_firmar(precio_base, descuento, valor_contrato, adiciones_valor: int, contratos_proceso: int | None):
+    """Valor del contrato al firmar y de dónde sale. Misma regla que la vista v_contratos (comun/seguimiento.py).
+
+    SECOP II no publica el valor inicial del contrato: «valor del contrato» se sobrescribe con cada adición. Por eso
+    se reconstruye con el PROCESO (precio base menos el descuento de adjudicación; si no hubo adjudicación formal, el
+    precio base). Pero un proceso puede terminar en varios contratos (lotes o varios adjudicatarios): entonces su
+    total no es el de este contrato. En ese caso, si el contrato no tiene adiciones en valor, su valor en SECOP ES el
+    de la firma; si las tiene, el valor inicial no se puede reconstruir y se deja vacío."""
+    desc = descuento or 0
+    if precio_base and precio_base > 0 and precio_base * (1 - desc) > 0:
+        vp, fuente = precio_base * (1 - desc), "adjudicacion"
+    elif precio_base and precio_base > 0 and desc >= 1:
+        vp, fuente = precio_base, "precio_base"
+    else:
+        vp, fuente = None, None
+    vc = valor_contrato if valor_contrato and valor_contrato > 0 else None
+    compartido = (contratos_proceso or 0) > 1 or bool(vc and vp and not adiciones_valor and vc < vp * 0.99)
+    if (compartido or vp is None) and not adiciones_valor and vc:
+        return vc, "contrato"
+    if compartido:
+        return None, "proceso_compartido"
+    return vp, fuente
+
+
 def ficha_basica(contrato: dict, proceso: dict | None) -> dict:
     """Datos para mostrar (no son variables del modelo)."""
     c, p = contrato, proceso or {}

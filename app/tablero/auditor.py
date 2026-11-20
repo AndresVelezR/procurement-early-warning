@@ -22,7 +22,7 @@ import streamlit as st
 
 from base import *  # noqa: F401,F403
 from base import tarjeta  # noqa: E402
-from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_RIESGO, AYUDA_TOPE, AYUDA_VALOR_HOY, AYUDA_VALOR_INICIAL,
+from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_PLAZO, AYUDA_RIESGO, AYUDA_TOPE, AYUDA_VALOR_HOY, AYUDA_VALOR_INICIAL,
                   CLASES_TASA, EJE, GRIS, GRIS_CLARO, GRIS_OSC, MARCA, NARANJAS, NIVEL_COLOR, PAGINAS, REJILLA, ROJO,
                   TENUE, TINTA, TINTA_2, VACIO, AZUL, abrir_expediente, chip, chip_nivel, consultar_vivo, fecha, filtro,
                   geojson_departamentos, get, get_opcional, grafico, interruptor, jurisdiccion, millones, nivel, num,
@@ -889,7 +889,8 @@ def _linea_tiempo(nit, fila, q):
     hoy = pd.Timestamp.now().normalize()
     c = c.dropna(subset=["fecha_de_firma"])
     # Fin = fin pactado o firma + plazo. Sin ninguno de los dos no se inventa: el contrato no se dibuja y se avisa.
-    c["fin"] = c["fin_pactado"].fillna(c["fecha_de_firma"] + pd.to_timedelta(c["duracion_pactada_dias"], unit="D"))
+    plazo = c["plazo_dias"] if "plazo_dias" in c else c["duracion_pactada_dias"]
+    c["fin"] = c["fin_pactado"].fillna(c["fecha_de_firma"] + pd.to_timedelta(plazo, unit="D"))
     sin_plazo = int(c["fin"].isna().sum())
     tabla = c.copy()
     c = c.dropna(subset=["fin"]).sort_values("fecha_de_firma")
@@ -1012,8 +1013,8 @@ def expediente():
 
 
 def _valores(c, va_vivo):
-    """Valor y plazo frente a lo pactado. Corrige el valor inicial: si el precio base del proceso cubre varios
-    contratos (lotes), «valor hoy / valor inicial» no se puede comparar y no se muestra como adición."""
+    """Valor y plazo frente a lo pactado. Si el proceso terminó en varios contratos y este tuvo adiciones, el valor
+    inicial no se puede reconstruir: «valor hoy / valor inicial» no se compara y no se muestra como adición."""
     if va_vivo:
         va = dict(va_vivo)
     else:
@@ -1021,7 +1022,8 @@ def _valores(c, va_vivo):
         tiene = (c.get("n_adiciones_valor") or 0) > 0
         act = c.get("valor_actual") if tiene else (c.get("valor_actual") or ini)
         va = {"valor_inicial": ini, "valor_inicial_fuente": c.get("valor_inicial_fuente"), "valor_actual": act, "pct_valor": c.get("pct_valor_adicionado"),
-              "pct_valor_smmlv": c.get("pct_valor_smmlv"), "plazo_inicial_dias": c.get("duracion_pactada_dias"),
+              "pct_valor_smmlv": c.get("pct_valor_smmlv"),
+              "plazo_inicial_dias": c.get("plazo_dias", c.get("duracion_pactada_dias")), "plazo_fuente": c.get("plazo_fuente"),
               "dias_prorroga": c.get("dias_adicionados") or 0, "pct_plazo": c.get("pct_plazo_adicionado"),
               "tope": c.get("tope") or {}, "con_adicion": tiene}
     va.setdefault("con_adicion", not vacio(va.get("pct_valor")) or (va.get("valor_actual") or 0) != (va.get("valor_inicial") or 0))
@@ -1295,7 +1297,9 @@ def _despues(c, va, tipo, vivo):
     k = st.columns(2)
     adiciono = va["con_adicion"] and va["comparable"] and not vacio(act) and not vacio(ini)
     if not va["comparable"]:
-        val, nota = "No comparable", "el precio base cubre varios contratos (lotes)"
+        val, nota = f"$ {millones(act)} M" if not vacio(act) else "No comparable", (
+            "con adiciones; el proceso tuvo varios contratos y SECOP II no publica el valor inicial de este"
+            if va.get("valor_inicial_fuente") == "proceso_compartido" else "con adiciones; sin valor inicial comparable")
     elif adiciono:
         base = " (precio base: sin adjudicación en SECOP)" if va.get("valor_inicial_fuente") == "precio_base" else ""
         val, nota = f"$ {millones(act)} M", f"al firmar $ {millones(ini)} M{base} · +$ {millones(act - ini)} M"
@@ -1307,8 +1311,8 @@ def _despues(c, va, tipo, vivo):
             AYUDA_VALOR_HOY + " " + AYUDA_VALOR_INICIAL + " M = millones de pesos.", k[0])
     tarjeta("Plazo hoy" if dias else "Plazo", f"{num(plazo + dias)} días" if not vacio(plazo) else "Sin dato",
             (f"pactado {num(plazo)} · +{num(dias)} de prórroga" if dias else "pactado, sin prórroga")
-            if not vacio(plazo) else "el contrato no reportó plazo",
-            "Plazo resultante = plazo pactado al firmar + días de prórroga registrados.", k[1])
+            if not vacio(plazo) else "ni el proceso ni el contrato reportan plazo",
+            "Plazo resultante = plazo pactado al firmar + días de prórroga registrados. " + AYUDA_PLAZO, k[1])
     if va["con_adicion"] or dias:
         _ejecucion(va, c, tipo)
     tope = (va.get("tope") or {}).get("estado")

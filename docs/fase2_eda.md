@@ -158,6 +158,19 @@ variables cambió por completo; lo de arriba es lo corregido.
     (`v_contratos.valor_inicial_fuente = 'precio_base'`, 44.028 contratos). En el modelo el descuento queda en 1,0 y
     funciona como marca de «sin adjudicación».
   - El «valor hoy» del tablero es `valor_del_contrato` de SECOP II tal cual (tabla `valores_contrato`, se refresca
-    dos veces al día) y está para casi todos los contratos: en la fuente, solo ~0,3 % de los contratos tiene valor 0.
+    dos veces al día) y está para casi todos los contratos: en la fuente, solo ~0,3 % de los contratos tiene valor 0
+    (se muestra vacío: es «sin dato», no un contrato de $0).
+  - **Un proceso puede terminar en varios contratos** (lotes o varios adjudicatarios): su valor adjudicado y su precio
+    base son del proceso completo, no de cada contrato. Tomarlos como «valor al firmar» dejaba a 12.485 contratos
+    (5 %) con un valor al firmar mayor que el de hoy, casi todos sin ninguna adición (p. ej. CO1.PCCNTR.10131668: proceso
+    de $1.667 M con 18 contratos; el contrato es de $15 M). Regla: si el proceso tiene varios contratos del alcance, o el
+    valor del contrato queda por debajo del proceso sin adiciones, el contrato no tiene adiciones en valor → su valor
+    en SECOP II es el de la firma (`valor_inicial_fuente = 'contrato'`, 24.569); con adiciones → el valor inicial no
+    se puede reconstruir y queda vacío (`'proceso_compartido'`, 1.511; la adición queda «sin medir»). El modelo no
+    cambia: sus variables son las del proceso, conocidas el día de la firma.
+- **Plazo pactado:** sale de la `duracion` del proceso; SECOP publica 0 cuando no se reportó (~11 %, 27.650
+  contratos) y refined.py lo deja nulo. El contrato sí registra su plazo pactado (`duraci_n_del_contrato`, «56
+  Dia(s)», «2 Mes(es)»; las prórrogas van aparte en `dias_adicionados`). El tablero muestra el del proceso y, si falta,
+  el del contrato (`v_contratos.plazo_dias`, `plazo_fuente`): quedan 59 sin plazo. El modelo sigue con el del proceso.
 - **Precio base:** máximos de billones de pesos, errores de digitación evidentes; con logaritmo no distorsionan.
 - **4 contratos** sin datos del proceso (nulos en todas las variables de competencia): se dejan, son 0,006 %.

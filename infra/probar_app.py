@@ -120,10 +120,18 @@ def bandeja_niveles():
     # firmar vacío: se usa el precio base y se marca la fuente.
     con_hoy = sum(1 for x in filas if x.get("valor_actual"))
     assert con_hoy >= 0.97 * len(filas), f"solo {con_hoy} de {len(filas)} elegibles tienen valor hoy"
-    assert all(x.get("valor_inicial_fuente") in ("adjudicacion", "precio_base", None) for x in filas)
+    assert all(x.get("valor_inicial_fuente") in ("adjudicacion", "precio_base", "contrato", "proceso_compartido", None)
+               for x in filas)
+    # Sin adiciones en valor, el valor al firmar no puede quedar por encima del valor de hoy (pasaba cuando el proceso
+    # terminó en varios contratos y se tomaba su total). Y el plazo: del proceso o, si no lo reporta, del contrato.
+    raros = [x["id_contrato"] for x in filas if not x.get("n_adiciones_valor") and x.get("valor_inicial")
+             and x.get("valor_actual") and x["valor_inicial"] > 1.01 * x["valor_actual"]]
+    assert not raros, f"valor al firmar mayor que el de hoy sin adiciones: {raros[:3]}"
+    con_plazo = sum(1 for x in filas if x.get("plazo_dias"))
+    assert con_plazo >= 0.97 * len(filas), f"solo {con_plazo} de {len(filas)} elegibles tienen plazo"
     return f"{r['firmados']:,} elegibles = {r['riesgo_alto']} alto + {r['riesgo_medio_n']} medio + " \
            f"{r['riesgo_bajo_n']} bajo; 10 cupos esperan {esperadas:.1f} frente a {azar:.1f} al azar; " \
-           f"valor hoy en {con_hoy:,}".replace(",", ".")
+           f"valor hoy en {con_hoy:,}; plazo en {con_plazo:,}".replace(",", ".")
 
 
 def proveedor():

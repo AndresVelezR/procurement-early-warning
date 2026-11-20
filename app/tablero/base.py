@@ -213,7 +213,12 @@ AYUDA_VALOR_INICIAL = ("Valor con que se firmó el contrato. SECOP II no lo publ
                        "contrato» se sobrescribe con cada adición; se reconstruye con el proceso: precio base menos el "
                        "descuento con que se adjudicó. Si el proceso no pasó por adjudicación formal (contratación directa, "
                        "régimen especial), SECOP publica el valor adjudicado como 0; ese 0 no es un valor, y se usa el "
-                       "precio base, que en esas modalidades es la cuantía firmada.")
+                       "precio base, que en esas modalidades es la cuantía firmada. Si el proceso terminó en varios "
+                       "contratos (lotes o varios adjudicatarios), su total no es el de este contrato: sin adiciones, se "
+                       "usa el valor del contrato en SECOP II; con adiciones, el valor inicial no se puede reconstruir y "
+                       "queda vacío.")
+AYUDA_PLAZO = ("Plazo pactado al firmar, sin prórrogas. Sale del proceso; si el proceso no lo reporta (SECOP lo publica "
+               "como 0), se usa la duración que registra el contrato.")
 AYUDA_VALOR_HOY = ("Valor del contrato que publica SECOP II hoy, tal cual. Si hubo adiciones en valor, ya las incluye; si "
                    "no, es el valor con que se firmó.")
 AYUDA_ALERTAS = ("Contratos todavía en ejecución, con riesgo alto (50 % o más) y que aún no tienen adición ni prórroga: "
@@ -481,7 +486,7 @@ def config_columnas():
         "llegada": st.column_config.DateColumn("Llegó", format="DD/MM/YYYY",
                                                help="Día en que el sistema lo encontró publicado en SECOP II. Si es "
                                                     "muy posterior a la firma, la entidad lo publicó tarde."),
-        "duracion_pactada_dias": st.column_config.NumberColumn("Plazo (días)", format="%d", help="Plazo pactado al firmar."),
+        "plazo_dias": st.column_config.NumberColumn("Plazo (días)", format="%d", help=AYUDA_PLAZO),
         "motivo_1": st.column_config.TextColumn("Motivo principal", width="large", help=AYUDA_MOTIVO),
         "motivo_2": st.column_config.TextColumn("Segundo motivo", width="large", help=AYUDA_MOTIVO),
         "motivo_3": st.column_config.TextColumn("Tercer motivo", width="large", help=AYUDA_MOTIVO),
@@ -518,7 +523,7 @@ def _estilo_tabla(df, fila_resaltada=None):
 
 CORTAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_actual_m", "que_paso"]
 TODAS = ["riesgo_pct", "nivel", "nombre_entidad", "tipo_de_contrato", "valor_actual_m", "valor_inicial_m", "que_paso",
-         "departamento", "modalidad_de_contratacion", "fecha_de_firma", "llegada", "duracion_pactada_dias", "motivo_1",
+         "departamento", "modalidad_de_contratacion", "fecha_de_firma", "llegada", "plazo_dias", "motivo_1",
          "motivo_2", "motivo_3", "id_contrato"]
 
 

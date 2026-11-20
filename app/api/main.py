@@ -179,7 +179,8 @@ COLS_LISTA = """id_contrato, nombre_entidad, nit_entidad, tipo_de_contrato, moda
                 anio_firma, fecha_de_firma, precio_base, duracion_pactada_dias, riesgo, percentil_en_anio,
                 motivo_1, motivo_2, motivo_3, censurado, y, origen, llegada, ya_desviado, fecha_desviacion,
                 n_adiciones_valor, dias_adicionados, pct_valor_adicionado, pct_plazo_adicionado, tamano,
-                valor_inicial, valor_inicial_fuente, valor_actual, pct_valor_smmlv, excede_tope, regimen_especial, cargado"""
+                valor_inicial, valor_inicial_fuente, valor_actual, pct_valor_smmlv, excede_tope, regimen_especial, cargado,
+                plazo_dias, plazo_fuente, contratos_proceso"""
 
 
 def _filtros_sql(anio, tipo, departamento, solo_vigentes, estado=None):
@@ -528,22 +529,25 @@ def desenlace(secop, id_contrato: str) -> dict:
             "estado_contrato": en_linea._texto(c.get("estado_contrato"))}
 
 
-def valores(r: dict, d: dict) -> dict:
+def valores(r: dict, d: dict, contrato: dict, contratos_proceso: int | None) -> dict:
     """Valor y plazo: lo pactado al firmar, lo que hay hoy y dónde queda frente a la ley (comun/normas.py)."""
     f, v = r["ficha"], r["variables"]
-    pb, desc = f.get("precio_base"), v.get("descuento_adjudicacion") or 0
-    # Misma regla que la vista v_contratos (comun/seguimiento.py): sin adjudicación registrada (valor adjudicado 0,
-    # descuento del 100 %) el valor al firmar es el precio base.
-    inicial, fuente = (pb * (1 - desc), "adjudicacion") if pb and pb > 0 and 0 <= desc < 1 else \
-        (pb, "precio_base") if pb and pb > 0 and desc >= 1 else (None, None)
     con_adicion = bool(d.get("adiciones_en_valor"))
+    # Misma regla que la vista v_contratos (comun/seguimiento.py), explicada en en_linea.valor_al_firmar.
+    inicial, fuente = en_linea.valor_al_firmar(f.get("precio_base"), v.get("descuento_adjudicacion"),
+                                               d.get("valor_actual"), d.get("adiciones_en_valor"), contratos_proceso)
     actual = d.get("valor_actual") or (None if con_adicion else inicial)
     pct = actual / inicial - 1 if inicial and actual and con_adicion else None
     pct = pct if pct is not None and 0 <= pct <= 5 else None
     anio_adic = int(d["primera_adicion"][:4]) if d.get("primera_adicion") else None
     smmlv = normas.pct_en_smmlv(inicial, f.get("anio_firma"), actual, anio_adic) if pct is not None else None
     plazo, dias = v.get("duracion_pactada_dias"), d.get("dias_adicionados") or 0
+    plazo_fuente = "proceso" if plazo else None
+    if not plazo:   # el proceso no reportó duración: la del contrato (no la cambian las prórrogas)
+        plazo = en_linea.duracion_contrato_dias(contrato.get("duraci_n_del_contrato"))
+        plazo_fuente = "contrato" if plazo else None
     return {"valor_inicial": inicial, "valor_inicial_fuente": fuente, "valor_actual": actual, "con_adicion": con_adicion,
+            "plazo_fuente": plazo_fuente, "contratos_proceso": contratos_proceso,
             "adicionado": (actual - inicial) if pct is not None else 0,
             "pct_valor": pct, "pct_valor_smmlv": smmlv, "plazo_inicial_dias": plazo, "dias_prorroga": dias,
             "pct_plazo": dias / plazo if plazo and dias else None,
@@ -587,7 +591,13 @@ def consultar(ref: str = Query(..., description="ID del contrato (CO1.PCCNTR...)
         r["en_base"] = guardado
         # Lo que pasó DESPUÉS de la firma, leído de SECOP en este momento (no entra al modelo: no hay fuga).
         r["desenlace"] = d = desenlace(secop, r["ficha"]["id_contrato"])
-        r["valores"] = valores(r, d)
+        portafolio = en_linea._texto(c.get("proceso_de_compra"))
+        if tipo == "contrato" and portafolio:   # ¿el proceso terminó en varios contratos? (lotes, varios adjudicatarios)
+            hermanos = [h for h in secop.contratos_de_proceso(portafolio)
+                        if en_linea._texto(h.get("tipo_de_contrato")) in en_linea.TIPOS]
+        else:
+            hermanos = [h for h in contratos if en_linea._texto(h.get("tipo_de_contrato")) in en_linea.TIPOS]
+        r["valores"] = valores(r, d, c, len(hermanos) or None)
         resultados.append(r)
     return {"referencia": ref, "consultado": datetime.now().isoformat(timespec="seconds"), "resultados": resultados}
 

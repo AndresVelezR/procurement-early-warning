@@ -17,6 +17,7 @@ from datetime import date
 
 from sqlalchemy import text
 
+from comun.en_linea import duracion_contrato_dias
 from comun.normas import TOPE_ADICION, smmlv_sql
 
 ADICIONES = "cb9c-h8sn"
@@ -35,6 +36,11 @@ ESQUEMA = [
     # lo que el tablero muestra como «valor hoy». Solo se muestra; el modelo no lo usa (cambia con las adiciones).
     """CREATE TABLE IF NOT EXISTS valores_contrato (
         id_contrato text PRIMARY KEY, valor_secop double precision, actualizado timestamptz DEFAULT now())""",
+    # Plazo pactado que registra el contrato (para mostrarlo cuando el proceso no lo reporta) y cuántos contratos del
+    # alcance salieron del mismo proceso (si son varios, el valor del proceso no es el de este contrato).
+    """ALTER TABLE valores_contrato ADD COLUMN IF NOT EXISTS duracion_dias double precision,
+                                 ADD COLUMN IF NOT EXISTS proceso_de_compra text,
+                                 ADD COLUMN IF NOT EXISTS contratos_proceso int""",
     """CREATE TABLE IF NOT EXISTS actualizaciones (
         ejecutada timestamptz DEFAULT now(), tipo text, desde date, contratos_nuevos int, detalle jsonb)""",
     # Vistas que usan la API y el tablero: el contrato, su riesgo AL FIRMAR y su estado HOY. Se recrean siempre
@@ -44,12 +50,14 @@ ESQUEMA = [
        SELECT c.*, coalesce(c.cargado, c.fecha_de_firma) AS llegada,
               (o.id_contrato IS NOT NULL) AS ya_desviado, o.t_viva AS fecha_desviacion,
               coalesce(o.n_adiciones_valor, 0) AS n_adiciones_valor, coalesce(o.dias_adicionados, 0) AS dias_adicionados,
-              CASE WHEN o.dias_adicionados > 0 AND c.duracion_pactada_dias > 0
-                   THEN o.dias_adicionados / c.duracion_pactada_dias END AS pct_plazo_adicionado,
+              CASE WHEN o.dias_adicionados > 0 AND pl.plazo_dias > 0
+                   THEN o.dias_adicionados / pl.plazo_dias END AS pct_plazo_adicionado,
+              pl.plazo_dias, pl.plazo_fuente, vc.contratos_proceso,
               CASE WHEN o.n_adiciones_valor > 0 AND o.valor_actual / nullif(vi.valor_inicial, 0) - 1 BETWEEN 0 AND 5
                    THEN o.valor_actual / vi.valor_inicial - 1 END AS pct_valor_adicionado,
               vi.valor_inicial, vi.valor_inicial_fuente,
-              coalesce(o.valor_actual, vc.valor_secop) AS valor_actual, o.primera_adicion_valor,
+              -- SECOP publica algunos contratos con valor 0: es «sin dato», no un contrato de $0.
+              nullif(coalesce(o.valor_actual, vc.valor_secop), 0) AS valor_actual, o.primera_adicion_valor,
               coalesce(c.modalidad_de_contratacion ILIKE '%régimen especial%', false) AS regimen_especial,
               -- Ley 80, art. 40: el 50 % se mide en salarios mínimos. Valor actual al SMMLV del año de la primera
               -- adición; valor inicial al del año de firma (comun/normas.py).
@@ -60,18 +68,36 @@ ESQUEMA = [
               END AS pct_smmlv_crudo
        FROM contratos_riesgo c LEFT JOIN desviaciones_observadas o USING (id_contrato)
             LEFT JOIN valores_contrato vc USING (id_contrato)
-            -- Valor al firmar. SECOP II no lo publica aparte («valor del contrato» se sobrescribe con cada adición),
-            -- así que se reconstruye con el proceso: precio base menos el descuento de adjudicación. Cuando el proceso
-            -- no pasó por la etapa formal de adjudicación (adjudicado = "No": toda la contratación directa y la de
-            -- régimen especial), SECOP publica el valor adjudicado como 0, lo que daría un descuento del 100 % y un
-            -- contrato de $0. Ese 0 es la marca de «sin adjudicación», no un valor: se usa el precio base, que en esas
-            -- modalidades es la cuantía con que se firma.
+            -- Valor al firmar (misma regla que en_linea.valor_al_firmar, que la explica). SECOP II no lo publica
+            -- aparte («valor del contrato» se sobrescribe con cada adición), así que se reconstruye con el proceso:
+            -- precio base menos el descuento de adjudicación. Sin adjudicación formal (adjudicado = "No": contratación
+            -- directa y régimen especial) SECOP publica el valor adjudicado como 0: ese 0 es una marca, no un valor, y
+            -- se usa el precio base. Si el proceso terminó en varios contratos (lotes o varios adjudicatarios), su total
+            -- no es el de este contrato: sin adiciones en valor, el valor del contrato en SECOP es el de la firma; con
+            -- adiciones, el valor inicial no se puede reconstruir (queda vacío y la adición «sin medir»).
             CROSS JOIN LATERAL (SELECT
                 CASE WHEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0 THEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0))
-                     WHEN c.descuento_adjudicacion >= 1 AND c.precio_base > 0 THEN c.precio_base END AS valor_inicial,
+                     WHEN c.descuento_adjudicacion >= 1 AND c.precio_base > 0 THEN c.precio_base END AS valor,
                 CASE WHEN c.precio_base * (1 - coalesce(c.descuento_adjudicacion, 0)) > 0 THEN 'adjudicacion'
-                     WHEN c.descuento_adjudicacion >= 1 AND c.precio_base > 0 THEN 'precio_base' END AS valor_inicial_fuente
-            ) vi""",
+                     WHEN c.descuento_adjudicacion >= 1 AND c.precio_base > 0 THEN 'precio_base' END AS fuente,
+                coalesce(o.n_adiciones_valor, 0) > 0 AS adiciono,
+                CASE WHEN vc.valor_secop > 0 THEN vc.valor_secop END AS valor_contrato
+            ) vp
+            CROSS JOIN LATERAL (SELECT coalesce(vc.contratos_proceso, 0) > 1
+                OR coalesce(vp.valor_contrato < vp.valor * 0.99 AND NOT vp.adiciono, false) AS compartido) cp
+            CROSS JOIN LATERAL (SELECT
+                CASE WHEN (cp.compartido OR vp.valor IS NULL) AND NOT vp.adiciono AND vp.valor_contrato IS NOT NULL
+                          THEN vp.valor_contrato
+                     WHEN cp.compartido THEN NULL ELSE vp.valor END AS valor_inicial,
+                CASE WHEN (cp.compartido OR vp.valor IS NULL) AND NOT vp.adiciono AND vp.valor_contrato IS NOT NULL
+                          THEN 'contrato'
+                     WHEN cp.compartido THEN 'proceso_compartido' ELSE vp.fuente END AS valor_inicial_fuente
+            ) vi
+            -- Plazo pactado: el del proceso (variable del modelo); si el proceso no lo reporta (duración 0), el que
+            -- registra el contrato. Las prórrogas no cambian ninguno de los dos.
+            CROSS JOIN LATERAL (SELECT coalesce(c.duracion_pactada_dias, vc.duracion_dias) AS plazo_dias,
+                CASE WHEN c.duracion_pactada_dias IS NOT NULL THEN 'proceso'
+                     WHEN vc.duracion_dias IS NOT NULL THEN 'contrato' END AS plazo_fuente) pl""",
     # Tamaño de la desviación (solo se muestra; la etiqueta del modelo sigue siendo sí/no):
     #   valor agregado: < 10 % leve · 10–30 % moderada · 30–45 % alta · ≥ 45 % muy alta (cerca del tope legal del 50 %)
     #   plazo agregado: < 10 % leve · 10–30 % moderada · 30–100 % alta · ≥ 100 % muy alta (el plazo se duplicó)
@@ -174,19 +200,28 @@ def reconciliar(motor, secop, tipos, corte, log=print, hoy=None):
             g["primera"] = f
     adic = list(agrupadas.values())
     # 2. Estado actual (días adicionados, fin publicado, valor actual) de los contratos del alcance.
-    est = _paginar(secop, CONTRATOS, "id_contrato, dias_adicionados, fecha_de_fin_del_contrato, valor_del_contrato",
+    est = _paginar(secop, CONTRATOS, "id_contrato, dias_adicionados, fecha_de_fin_del_contrato, valor_del_contrato, "
+                   "duraci_n_del_contrato, proceso_de_compra",
                    f"tipo_de_contrato in({tipos_sql}) AND fecha_de_firma >= '{DESDE_ALCANCE}'", log)
     num = lambda v: float(v) if v not in (None, "") else None  # noqa: E731
+    # Contratos del alcance por proceso: si son varios, el valor del proceso no es el de cada contrato.
+    por_proceso = {}
+    for e in est:
+        if e.get("proceso_de_compra"):
+            por_proceso[e["proceso_de_compra"]] = por_proceso.get(e["proceso_de_compra"], 0) + 1
     with motor.begin() as cx:
         asegurar_esquema(cx)
         antes = cx.execute(text("SELECT count(*) FROM desviaciones_observadas")).scalar()
         cx.execute(text("CREATE TEMP TABLE tmp_adic (id_contrato text, primera timestamp, n int) ON COMMIT DROP"))
-        cx.execute(text("CREATE TEMP TABLE tmp_est (id_contrato text, dias double precision, fin timestamp, valor double precision) ON COMMIT DROP"))
+        cx.execute(text("CREATE TEMP TABLE tmp_est (id_contrato text, dias double precision, fin timestamp, valor double precision, "
+                        "duracion double precision, proceso text, n_proceso int) ON COMMIT DROP"))
         _copiar(cx, "tmp_adic", ["id_contrato", "primera", "n"],
                 [(a["id_contrato"], a.get("primera"), int(a["n"])) for a in adic if a.get("id_contrato")])
-        _copiar(cx, "tmp_est", ["id_contrato", "dias", "fin", "valor"],
+        _copiar(cx, "tmp_est", ["id_contrato", "dias", "fin", "valor", "duracion", "proceso", "n_proceso"],
                 [(e["id_contrato"], num(e.get("dias_adicionados")), e.get("fecha_de_fin_del_contrato"),
-                  num(e.get("valor_del_contrato"))) for e in est if e.get("id_contrato")])
+                  num(e.get("valor_del_contrato")), duracion_contrato_dias(e.get("duraci_n_del_contrato")),
+                  e.get("proceso_de_compra"), por_proceso.get(e.get("proceso_de_compra")))
+                 for e in est if e.get("id_contrato")])
         cx.execute(text("CREATE INDEX ON tmp_adic (id_contrato)"))
         cx.execute(text("CREATE INDEX ON tmp_est (id_contrato)"))
         cx.execute(text("""
@@ -209,11 +244,14 @@ def reconciliar(motor, secop, tipos, corte, log=print, hoy=None):
                 t_spark = least(o.t_spark, EXCLUDED.t_spark), t_viva = least(o.t_viva, EXCLUDED.t_viva)"""),
                    {"hoy": hoy.isoformat()})
         cx.execute(text("""
-            INSERT INTO valores_contrato AS v (id_contrato, valor_secop, actualizado)
-            SELECT DISTINCT ON (e.id_contrato) e.id_contrato, e.valor, now()
-            FROM tmp_est e JOIN contratos_riesgo c USING (id_contrato) WHERE e.valor IS NOT NULL
+            INSERT INTO valores_contrato AS v (id_contrato, valor_secop, duracion_dias, proceso_de_compra,
+                                               contratos_proceso, actualizado)
+            SELECT DISTINCT ON (e.id_contrato) e.id_contrato, e.valor, e.duracion, e.proceso, e.n_proceso, now()
+            FROM tmp_est e JOIN contratos_riesgo c USING (id_contrato)
             ORDER BY e.id_contrato
-            ON CONFLICT (id_contrato) DO UPDATE SET valor_secop = EXCLUDED.valor_secop, actualizado = now()"""))
+            ON CONFLICT (id_contrato) DO UPDATE SET valor_secop = EXCLUDED.valor_secop,
+                duracion_dias = EXCLUDED.duracion_dias, proceso_de_compra = EXCLUDED.proceso_de_compra,
+                contratos_proceso = EXCLUDED.contratos_proceso, actualizado = now()"""))
         # Si SECOP corrigió un registro y el contrato ya no muestra desviación, deja de contarse.
         retiradas = cx.execute(text("""DELETE FROM desviaciones_observadas o
                                        WHERE NOT EXISTS (SELECT 1 FROM tmp_obs t WHERE t.id_contrato = o.id_contrato)""")).rowcount
