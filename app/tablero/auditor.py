@@ -127,7 +127,7 @@ def panorama():
     k[0].metric("Alertas abiertas", num(t["alertas_vigentes"].sum() if not t.empty else 0), border=True,
                 help=AYUDA_ALERTAS)
     k[1].metric("Contratos nuevos · 7 días", num(n7), border=True, delta_color="off",
-                delta=(f"{'+' if n7 >= n_ant else '−'}{num(abs(n7 - n_ant))} frente a la semana anterior" if n_ant > 0
+                delta=(f"{'+' if n7 >= n_ant else '-'}{num(abs(n7 - n_ant))} frente a la semana anterior" if n_ant > 0
                        else None),
                 help="Contratos que el sistema encontró publicados en SECOP II en los últimos 7 días.")
     k[2].metric("Sobre el tope legal · desde 2021", num(t["excede_tope"].sum() if not t.empty else 0), border=True,
