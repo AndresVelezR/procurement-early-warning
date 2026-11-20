@@ -68,8 +68,10 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 - **Expediente:** separa la predicción al firmar (en turquesa: probabilidad, por qué y el historial de la entidad y del
   contratista) del resultado observado después (en tinta: valor y plazo en SECOP II). Desde ahí se abre el historial
   del contratista.
-- **Territorios y entidades:** mapa y entidades frente a lo esperable para sus tipos de contrato, con el detalle de
-  cada entidad.
+- **Territorios y entidades:** desviación observada por departamento (con el hallazgo anotado en el mapa) y entidades
+  frente a lo esperable para sus tipos de contrato. La ficha de cada entidad compara su tasa con lo esperable, el país
+  y la predicción para sus contratos en ejecución (puntos), muestra el estado de sus contratos (circular o barras) y su
+  evolución por año (líneas, solo con historial suficiente), y lleva a cada expediente.
 
 La vista técnica (resultados en 2024 y 2025 frente a una regla y al azar, entrenamiento y prueba, modelo en uso,
 impacto, casos, costo-beneficio, datos y arquitectura) está oculta y se abre con el engranaje o con `?vista=tecnica`.
