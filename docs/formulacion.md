@@ -78,7 +78,7 @@ van en las diapositivas.
 
 | Pregunta | Página | Qué mira el auditor |
 |---|---|---|
-| Principal | **Priorización** | KPI de desviaciones esperadas frente al azar y curva «desviaciones esperadas según los cupos» (modelo frente al azar, con la marca en k). Cupos y días se escriben. |
+| Principal | **Priorización** | KPI de desviaciones esperadas frente al azar y curva «desviaciones esperadas según los cupos» (modelo frente al azar, con la marca en k). Cupos y días se escriben, o un clic en la curva fija los cupos en ese punto. |
 | P1 | **Priorización** | KPIs por revisar y probabilidad alta (▲▼ frente a los N días anteriores), barras de los k primeros con el umbral del 50 %, histograma de la probabilidad y barras por departamento (un clic filtra). |
 | P2 | **Territorios y entidades** | Barras divergentes de cada departamento frente al país (o mapa) y barras de entidades con más desviaciones que las esperables; un clic abre la ficha de la entidad. |
 | P3 | **Expediente** | Un clic en un contrato de P1: aporte de cada dato en puntos, historial de la entidad y del contratista, y simulador «probar otro escenario». |

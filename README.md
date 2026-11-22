@@ -70,7 +70,8 @@ la sustentación. El logo lleva a Priorización.
   departamento, tipo y modalidad. Cuatro KPIs del mismo periodo con comparación ▲▼ frente al periodo anterior (medido
   a su cierre) y tendencia: por revisar, probabilidad alta, desviaciones esperadas en los cupos frente al azar y
   probabilidad alta fuera de los cupos. Debajo, una cuadrícula de cuatro gráficos: curva de desviaciones esperadas
-  según los cupos (modelo frente al azar), barras de los k primeros con el umbral del 50 % (o tabla; un clic abre el
+  según los cupos (modelo frente al azar; un clic en la curva fija los cupos), barras de los k primeros con el umbral
+  del 50 % (o tabla; al pasar el mouse, ficha corta con valor, plazo y lo que más sube la probabilidad; un clic abre el
   expediente), histograma de la probabilidad por nivel y barras por departamento (un clic filtra).
 - **Territorios y entidades** (P2): barras divergentes de cada departamento frente al país (o mapa; un clic filtra) y
   barras de las entidades con más desviaciones que las esperables por sus tipos de contrato (o tabla). La ficha de la
