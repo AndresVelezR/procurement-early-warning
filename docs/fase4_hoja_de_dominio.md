@@ -42,7 +42,7 @@ S3 refined/ ──► [entrenamiento] ──► /modelos (volumen) ──► [ap
 | Desplegar código nuevo | `./infra/08_desplegar_app.sh` |
 | Desplegar y reentrenar | `./infra/08_desplegar_app.sh --entrenar` |
 | Cambié de red | `./infra/09_permitir_mi_ip.sh` |
-| Apagar (ahorrar) | `aws ec2 stop-instances --instance-ids <id>` (la IP pública cambia al encender) |
+| Apagar (ahorrar) | `aws ec2 stop-instances --instance-ids <id>` (o `./infra/apagar_app.sh`; la IP es fija desde `infra/11_acceso_publico.sh`, Elastic IP) |
 
 ## 3 preguntas que te haría el jurado
 

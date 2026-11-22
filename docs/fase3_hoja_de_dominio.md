@@ -93,7 +93,7 @@ y de ahí sale el umbral, no al revés.
 
 Medido en el servidor del proyecto (t3.large, 2 vCPU) con `app/modelo/costo_beneficio.py`: misma partición (entrena
 2021–2022, elige y calibra con 2023) y la misma configuración ya elegida. Resultado en `docs/costo_beneficio_2026-11-16.json`
-y en la página técnica «Costo-beneficio del modelo» del tablero.
+y en la página técnica «Costo-beneficio» del tablero.
 
 | | Regresión logística | LightGBM |
 |---|---|---|
@@ -122,7 +122,7 @@ a LightGBM con la logística cuesta 347 × C más al año).
 ## Diagnóstico: ¿le falta aprender o memoriza? ¿dónde se equivoca más?
 
 Corrido en el servidor con `app/modelo/diagnostico.py` (misma partición y misma configuración ya elegida). Resultado en
-`docs/diagnostico_2026-11-16.json`, en `GET /diagnostico` y en la página técnica «Modelo: entrenamiento y prueba».
+`docs/diagnostico_2026-11-16.json`, en `GET /diagnostico` y en la página técnica «Entrenamiento y prueba».
 
 **Curva de aprendizaje** (PR-AUC; al azar sería la tasa base):
 

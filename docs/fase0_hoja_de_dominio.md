@@ -5,7 +5,7 @@
 1. **Chequeo previo** contra la API: filas, columnas y salud de la fuente. Detectó que Procesos estuvo roto un día (1.000 filas) y que cambió de forma al recargarse.
 2. **Data lake en S3** (`senal-temprana-<AWS_ACCOUNT_ID>`) con zonas `raw/`, `trusted/` y `refined/`, privado y cifrado.
 3. **Ingesta** con un EC2 efímero que bajó los 3 datasets **completos** a `raw/` (fecha de corte 2026-11-16) y se autodestruyó.
-4. **Guarda de conteo:** las filas de cada uno de los 158 meses cuadraron con la fuente → `_SUCCESS` en los tres datasets.
+4. **Guarda de conteo:** las filas de cada una de las 158 particiones (156 meses de 2014 a 2026, más «sin fecha» y «fuera de rango») cuadraron con la fuente → `_SUCCESS` en los tres datasets.
 5. **Perfilamiento con Spark** en EMR Serverless sobre el 100 % de las filas → `docs/fase0_fichas.md`.
 
 ## Por qué así (y qué se descartó)

@@ -31,7 +31,7 @@ services:
 
   actualizador:
     build: {context: ., dockerfile: api/Dockerfile}
-    profiles: [actualizador]           # lo corre cada madrugada un temporizador de systemd en el servidor
+    profiles: [actualizador]           # lo corre un temporizador de systemd en el servidor (6:00 y 16:00 COT)
     command: ["python", "actualizador/actualizar.py"]
     environment:
       DATABASE_URL: *db_url

@@ -3,14 +3,14 @@ API de Señal Temprana. El tablero (y cualquier sistema de una entidad de contro
 nunca leyendo la base o el archivo del modelo directamente: un solo punto de acceso, documentado en /docs.
 
 Operación:
-  /bandeja      contratos recién firmados, priorizados (se alimenta cada madrugada con el actualizador).
+  /bandeja      contratos recién firmados, priorizados (se alimenta dos veces al día con el actualizador).
   /consultar    cualquier contrato de SECOP II por su ID o enlace, calculado EN VIVO contra datos.gov.co.
   /simular      "¿qué pesa en esta alerta?": cambia condiciones y recalcula (asociación del modelo, no causalidad).
   /seguimiento  aciertos en vivo: de los contratos que estaban vigentes, cuántos se han desviado según su riesgo.
   /frescura     de cuándo son los datos y el modelo.
 
 Cada contrato tiene dos cosas distintas: su RIESGO (estimado con lo que se sabía al firmar, no cambia) y su ESTADO HOY
-(si ya tuvo adición o prórroga, detectado cada madrugada por el actualizador).
+(si ya tuvo adición o prórroga, detectado dos veces al día por el actualizador).
 """
 import json
 import os

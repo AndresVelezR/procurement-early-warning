@@ -88,8 +88,8 @@ flowchart LR
 
 **Modo de ingesta: lotes.** La fuente no tiene marca confiable de "qué cambió" (cada recarga deja la misma fecha de
 carga en todas las filas, verificado), así que la copia por corte es completa y la actualización diaria compara IDs.
-**Calidad en la ingesta:** cada mes descargado se compara con `count(*)` de la fuente y solo si los 158 meses
-cuadran se escribe `_SUCCESS`; errores de red y 429/5xx se reintentan con espera exponencial (2, 4, 8, 16, 32 s); un
+**Calidad en la ingesta:** cada mes descargado se compara con `count(*)` de la fuente y solo si las 158 particiones
+(156 meses de 2014 a 2026, más «sin fecha» y «fuera de rango») cuadran se escribe `_SUCCESS`; errores de red y 429/5xx se reintentan con espera exponencial (2, 4, 8, 16, 32 s); un
 perro guardián apaga la máquina a las 4 h pase lo que pase. **La orquestación no arranca sin los tres `_SUCCESS`.**
 
 ## 4. Almacenamiento: por qué cada motor
