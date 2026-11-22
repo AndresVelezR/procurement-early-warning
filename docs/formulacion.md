@@ -15,6 +15,69 @@ al azar se encuentra la tasa del año (21 de cada 100 en 2024); por tipo de cont
 qué variables subieron su riesgo para orientar la revisión. Es una **alerta de priorización, no una prueba de
 irregularidad**: muchas adiciones y prórrogas son legales.
 
+## Preguntas de negocio que responde el tablero
+
+Salen de la propuesta (decisión, tareas del usuario e hipótesis) y se redactan con la fórmula **métrica + segmento +
+periodo + referencia + acción**. Esta sección es la fuente de verdad: el tablero y la sustentación las citan tal cual.
+
+**Definiciones (iguales en todas las preguntas):**
+
+- **Desviación:** al menos una adición en valor o una prórroga registrada en SECOP II. No implica irregularidad.
+- **Probabilidad de desviación:** la estima el modelo en uso con lo que se sabía el día de la firma; no cambia después.
+- **Alcance:** contratos de obra, interventoría, consultoría, suministros y compraventa.
+- **Últimos 7 días:** los 7 días anteriores a la llegada más reciente a la base. Se cuenta desde la última llegada, no
+  desde hoy, porque SECOP II publica con uno o dos días de retraso.
+- **Elegibles:** contratos del alcance que llegaron en los últimos 7 días y aún no tienen adición ni prórroga.
+- **k (cupos):** cuántos contratos puede revisar el equipo: 5, 10, 20 o 50 (por defecto, 10).
+- **Niveles:** alta, 50 % o más; media, de 30 % a 50 %; baja, menos de 30 %.
+- **Tasa observada:** de los contratos ya terminados, la parte que se desvió.
+
+**Usuario:** analista o jefe de auditoría de un organismo de control. **Frecuencia:** los datos se actualizan dos veces
+al día; la decisión es semanal.
+
+**Pregunta principal.** ¿Cuáles son los k contratos (k = cupos de revisión del equipo, 10 por defecto) con mayor
+probabilidad de desviación entre los que llegaron a SECOP II en los últimos 7 días y aún no tienen adición ni
+prórroga, y cuántas desviaciones más se esperan en ellos frente a escoger k al azar entre esos mismos contratos, para
+decidir a cuáles les hace seguimiento preventivo el equipo de control la próxima semana?
+
+**Preguntas secundarias** (de lo general a lo específico):
+
+| | Tipo | Pregunta |
+|---|---|---|
+| P1 | Descriptiva | ¿Cuántos de los elegibles de los últimos 7 días tienen probabilidad alta, frente a los 7 días anteriores, y cuáles son los k primeros, para saber si los cupos alcanzan? |
+| P2 | Descriptiva | ¿Qué departamentos tienen una tasa observada mayor que la del país, y qué entidades tienen más desviaciones de las esperables por sus tipos de contrato, para repartir las auditorías en el territorio? |
+| P3 | Diagnóstica | En un contrato priorizado, ¿qué datos conocidos al firmar suben o bajan su probabilidad, y qué tasa de desviación tenían su entidad y su contratista antes de la firma, para decidir qué revisar primero en el expediente? |
+| P4 | Diagnóstica | ¿Qué condiciones conocidas al firmar se asocian a una tasa de desviación mayor o menor, frente a los contratos sin esa condición, para orientar la revisión y recomendar mejoras a quienes estructuran los procesos? |
+| P5 | Evaluativa | Con el mismo número de revisiones (el 10 % de mayor probabilidad), ¿cuántos contratos desviados encuentra la lista del modelo frente a escoger al azar o según el tipo de contrato, para decidir si se puede confiar en la lista? |
+
+| | Métrica | Segmento | Periodo | Referencia | Acción |
+|---|---|---|---|---|---|
+| P1 | Número y % de elegibles con probabilidad alta | Elegibles (filtros de región, tipo y modalidad) | Últimos 7 días | Los 7 días anteriores; umbral del 50 % | Ver si los k cupos cubren a los de probabilidad alta |
+| P2 | Tasa observada; desviaciones de más = observadas − esperables por tipo | Departamentos con 30 o más terminados; entidades con 10 o más contratos | Firmados 2021–2026 ya terminados | El país con los mismos filtros; lo esperable por tipo de contrato | Qué territorio o entidad auditar |
+| P3 | Aporte de cada dato a la probabilidad, en puntos (SHAP); tasa previa de la entidad y del contratista | Un contrato | Día de su firma | Un contrato típico; lo habitual (tasa de 2025–2026 terminados) | Qué documento revisar primero |
+| P4 | Tasa de desviación con y sin la condición | 7 condiciones: consorcio o unión temporal, pago adelantado, recursos de regalías, Ley de Garantías, firma en noviembre–diciembre, un solo oferente y régimen especial | Firmados 2021–2022 ya terminados (68.687; no se miran años de prueba) | Los contratos sin la condición | Qué mirar y qué recomendar al estructurar procesos |
+| P5 | Desviados encontrados entre los revisados | El 10 % de mayor probabilidad | Prueba única con 2024 (43.748 terminados); segunda prueba con 2025–2026 | Al azar; regla según el tipo de contrato | Usar la lista o no |
+
+**KPIs de la página Resumen** (todos de los últimos 7 días; el manual pide no mezclar periodos en la fila de KPIs):
+
+| KPI | Fórmula | Referencia | Mejor si |
+|---|---|---|---|
+| Contratos por revisar | Número de elegibles | Los 7 días anteriores (llegaron hace 8 a 14 días y siguen sin adición ni prórroga) | No aplica: mide la carga |
+| Con probabilidad alta | Elegibles con probabilidad de 50 % o más (número y %) | Los 7 días anteriores | Baja |
+| Desviaciones esperadas en los k cupos | Suma de las probabilidades de los k primeros | Al azar = k × probabilidad media de los elegibles (razón en «veces») | Sube |
+
+**Dónde se responde cada una:** pregunta principal y P1, P2, P4 y P5 en la página **Resumen** (cada gráfico lleva su
+respuesta escrita como título); P1 en detalle en **Bandeja de entrada**; P2 en detalle en **Territorios y
+entidades**; P3 en el **Expediente** (un clic en un contrato de P1); P5 en detalle en la vista técnica **Resultados
+en 2024 y 2025** e **Impacto**.
+
+**Hallazgo que hay que decir (P4):** la propuesta daba como ejemplos de riesgo «un solo oferente» y «firmas al cierre
+de la vigencia». En los datos de entrenamiento ambas van con *menos* desviación (18,3 % frente a 20,5 % y 18,6 % frente
+a 20,6 %); la que más la sube es consorcio o unión temporal (38,8 % frente a 18,3 %). `docs/eda_2026-11-16.json`.
+
+**Fuera de alcance:** cuánto dinero o cuántos días se agregarán (la magnitud era una extensión opcional y no se hizo),
+si la desviación será adición o prórroga, y si un contrato es irregular.
+
 ## Traducción a una tarea de aprendizaje automático
 
 | Elemento | Definición |
@@ -63,7 +126,7 @@ Los años anteriores a 2021 no se descartan: el historial de entidades y proveed
    registra parece sana (sesgo de registro). Se declara como limitación; no hay otra fuente que lo corrija.
 2. **El patrón es estable en el tiempo.** Lo que se aprende de 2021-2022 debe servir para contratos futuros. Se
    comprueba con la prueba temporal (2024) y con el monitoreo de 2025-2026, donde la tasa subió de 20 % a 30 % (por
-   prórrogas) y el modelo siguió ordenando bien (63,6 de cada 100 en el 10 % de mayor riesgo).
+   prórrogas) y el modelo siguió ordenando bien (63,5 de cada 100 en el 10 % de mayor riesgo; `metricas_modelo_2026-11-16.json`, `monitoreo`).
 3. **La capacidad de revisión es fija y escasa.** Por eso la pregunta es "cuáles primero", no "cuáles sí o no".
 4. **Revisar un contrato cuesta lo mismo que revisar otro.** Es una simplificación: revisar una obra cuesta más que
    una compraventa. Se usa solo para traducir revisiones a horas (supuesto explícito: 8 horas por revisión).
