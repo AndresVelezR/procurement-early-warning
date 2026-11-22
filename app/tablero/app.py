@@ -1,12 +1,13 @@
 """Señal Temprana · tablero. Solo habla con la API (nunca con la base): separa presentación de datos.
 
-Estructura del auditor (Resumen y tres pestañas, en el orden en que decide):
-  0. Resumen .................... la pregunta principal en una pantalla: KPIs de los últimos 7 días y P1, P2, P4, P5
-                                  (preguntas en docs/formulacion.md); P3 a un clic.
-  1. Bandeja de entrada ......... tengo k cupos: ¿qué contratos reviso? (probabilidad estimada al firmar).
-  2. Expediente ................. ¿por qué quedó en la lista y qué pasó después? (predicción | resultado observado).
-  3. Territorios y entidades .... ¿dónde y en qué entidades se concentra? (desviación OBSERVADA; drill-down
-                                  Colombia › región › departamento › entidad › contrato).
+Estructura del auditor: cinco páginas en el orden de las preguntas de negocio (docs/formulacion.md). Cada página es
+un tablero del manual del curso (filtros, fila de KPIs y gráficos que se redibujan con los filtros) y no escribe
+preguntas ni respuestas: la lectura queda en los gráficos.
+  1. Priorización ............... pregunta principal y P1: k cupos y N días abiertos.
+  2. Territorios y entidades .... P2: departamentos frente al país y entidades frente a lo esperable (observado).
+  3. Expediente ................. P3: predicción al firmar | resultado observado; simulador de escenario.
+  4. Condiciones al firmar ...... P4: tasa con y sin cada condición.
+  5. Confiabilidad de la lista .. P5: modelo frente a una regla y al azar, con capacidad abierta.
 La evidencia técnica (entrenamiento, desempeño, prueba 2024 frente al azar y a una regla) NO está en la navegación del
 auditor: se abre con el engranaje del encabezado o con ?vista=tecnica. Es separación de uso, no de seguridad.
 """
@@ -95,10 +96,13 @@ if "vista_tecnica" not in st.session_state:
     st.session_state["vista_tecnica"] = st.query_params.get("vista") == "tecnica"
 
 AUDITOR = [
-    st.Page(auditor.resumen, title="Resumen", icon=":material/dashboard:", url_path="resumen", default=True),
-    st.Page(auditor.revision, title="Bandeja de entrada", icon=":material/inbox:", url_path="bandeja"),
-    st.Page(auditor.expediente, title="Expediente", icon=":material/description:", url_path="expediente"),
+    st.Page(auditor.priorizacion, title="Priorización", icon=":material/format_list_numbered:", url_path="priorizacion",
+            default=True),
     st.Page(auditor.plan, title="Territorios y entidades", icon=":material/map:", url_path="territorios"),
+    st.Page(auditor.expediente, title="Expediente", icon=":material/description:", url_path="expediente"),
+    st.Page(auditor.condiciones, title="Condiciones al firmar", icon=":material/rule:", url_path="condiciones"),
+    st.Page(auditor.confiabilidad, title="Confiabilidad de la lista", icon=":material/verified:",
+            url_path="confiabilidad"),
 ]
 TECNICO = [
     st.Page(auditor.evidencia, title="Resultados en 2024 y 2025", icon=":material/verified:", url_path="resultados"),
@@ -111,15 +115,16 @@ TECNICO = [
     st.Page(tecnico.costo_beneficio, title="Costo-beneficio", icon=":material/balance:", url_path="costo-beneficio"),
     st.Page(tecnico.datos_arquitectura, title="Datos y arquitectura", icon=":material/schema:", url_path="arquitectura"),
 ]
-base.PAGINAS.update(inicio=AUDITOR[0], revision=AUDITOR[1], expediente=AUDITOR[2], plan=AUDITOR[3],
-                    evidencia=TECNICO[0])
+# El primer nombre de cada página es el que se usa como «página actual»; inicio y revision quedan como alias.
+base.PAGINAS.update(priorizacion=AUDITOR[0], plan=AUDITOR[1], expediente=AUDITOR[2], condiciones=AUDITOR[3],
+                    confiabilidad=AUDITOR[4], evidencia=TECNICO[0], inicio=AUDITOR[0], revision=AUDITOR[0])
 paginas = {"": AUDITOR}
 if st.session_state["vista_tecnica"]:
     paginas["Evaluación del modelo"] = TECNICO
 pg = st.navigation(paginas, position="top")
-# Página actual: el expediente la usa para su botón «Volver» (bandeja o territorios).
-st.session_state["_pagina"] = next((k for k, p in base.PAGINAS.items() if p.url_path == pg.url_path), "revision")
-en_inicio = False     # el Resumen lleva el encabezado completo (ya no hay portada)
+# Página actual: el expediente la usa para su botón «Volver».
+st.session_state["_pagina"] = next((k for k, p in base.PAGINAS.items() if p.url_path == pg.url_path), "priorizacion")
+en_inicio = False
 
 # ---------------------------------------------------------------------- encabezado
 fr = get_opcional("/frescura") or {}
@@ -140,7 +145,7 @@ else:
 with st.container(key="encabezado", horizontal=True, vertical_alignment="center", gap="small"):
     if not en_inicio:
         with st.container(key="logo_inicio", width=48):
-            st.page_link(base.PAGINAS["inicio"], label="Resumen", help="Volver al resumen")
+            st.page_link(base.PAGINAS["priorizacion"], label="Priorización", help="Ir a priorización")
     st.markdown('' if en_inicio else '<div class="marca"><div><div class="nombre">Probabilidad de desviación '
                 'contractual</div><div class="sub">Contratos de SECOP II</div></div></div>', unsafe_allow_html=True,
                 width="stretch")

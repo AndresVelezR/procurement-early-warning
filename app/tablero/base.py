@@ -252,7 +252,10 @@ def grafico(fig, ancho=70, clave=None, seleccion=("points",), alto=None, al_eleg
         arriba = fig.layout.margin.t if fig.layout.margin.t is not None else 60
         fig.update_layout(title_text="<br>".join(lineas), margin_t=arriba + 20 * (len(lineas) - 1))
     cfg = {"scrollZoom": False, "displaylogo": False, "displayModeBar": False}
-    if clave:
+    if clave:   # Plotly falla al seleccionar barras con `textfont` si no tienen estilo de selección propio
+        for tr in fig.data:
+            if tr.type == "bar" and tr.text is not None and tr.selected.textfont.color is None:
+                tr.update(selected=dict(textfont=dict(color=TINTA)), unselected=dict(textfont=dict(color=GRIS)))
         return st.plotly_chart(fig, use_container_width=True, theme=None, config=cfg, key=clave, on_select=al_elegir,
                                selection_mode=seleccion)
     st.plotly_chart(fig, use_container_width=True, theme=None, config=cfg)
@@ -566,7 +569,7 @@ PAGINAS = {}          # las llena app.py: nombre -> st.Page
 def abrir_expediente(id_contrato):
     """Abre el expediente y recuerda la página de origen para el botón «Volver» (los filtros viven en f_*)."""
     st.session_state["expediente_id"] = id_contrato
-    st.session_state["volver_a"] = st.session_state.get("_pagina", "revision")
+    st.session_state["volver_a"] = st.session_state.get("_pagina", "priorizacion")
     st.switch_page(PAGINAS["expediente"])
 
 
