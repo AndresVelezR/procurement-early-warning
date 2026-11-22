@@ -22,8 +22,10 @@
    **operativo** (misma configuración, entrena 2021–2023, calibra con 2024, valida con 2025–2026) es el que puntúa.
 7. **Explicaciones en lenguaje claro y exploración "¿qué pesa en esta alerta?":** cambia plazo, oferentes o precio y
    recalcula. Útil para entender la alerta y revisar procesos parecidos antes de firmar; no es un efecto causal.
-8. **Mapa por departamento** (pestaña de «Priorizar auditorías»): alertas abiertas, contratos sobre el tope legal,
-   riesgo medio o tasa observada. Sirve para repartir auditorías en el territorio.
+8. **Mapa por departamento** (página «Territorios y entidades»): tasa de desviación observada de los contratos ya
+   terminados frente al país. Junto al mapa, la tabla de entidades frente a lo esperable por sus tipos de contrato;
+   las alertas abiertas y los posibles excesos del tope legal se ven por entidad. Sirve para repartir auditorías en el
+   territorio.
 9. **Tope legal medido como dice la ley** (`comun/normas.py`): la adición se compara con el 50 % del valor inicial
    **en salarios mínimos** (Ley 80, art. 40), no en pesos, con las excepciones de interventoría (Ley 1474, art. 85),
    mayores cantidades de obra a precios unitarios (concepto C-017 de 2025) y régimen especial (no se rige por la
@@ -31,12 +33,15 @@
    % real y el tope legal dicen más que una banda con cortes elegidos a mano (la columna `tamano` sigue en la API).
 10. **Acceso desde cualquier red:** HTTPS en el puerto 443 con contraseña (`https://<your-ip>.sslip.io`, usuario
    `auditor`). Precios y cifras en formato colombiano (punto de miles, coma decimal).
-11. **Tablero rediseñado por decisiones:** tres páginas para el auditor (Contratos nuevos, Consultar un contrato,
-   Priorizar auditorías con pestañas Contratos / Entidades / Departamentos). Cada fila abre la misma ficha: valor
-   inicial, valor hoy, plazo y prórroga, barra frente al tope legal y por qué del riesgo. Vista técnica oculta
-   (interruptor «Equipo técnico» o `?vista=tecnica`): entrenamiento y prueba (línea de tiempo Entrenar / Ajustar /
-   Probar / En uso, curvas de aprendizaje y de validación, errores por segmento), modelo en uso, costo-beneficio y
-   variables y fuentes. Definiciones en la ayuda de cada cifra y encabezado y en «Cómo se calcula» (se abre solo si
+11. **Tablero rediseñado por decisiones:** Resumen (KPIs y cuadrícula P1, P2, P4, P5 según el manual de tableros del
+   curso; ver `docs/formulacion.md`) y tres páginas para el auditor, en el orden en que decide: Bandeja
+   de entrada (k cupos: qué contratos reviso), Expediente (por qué quedó en la lista y qué pasó después: valor y plazo
+   al firmar frente a hoy, barra frente al tope legal y por qué del riesgo) y Territorios y entidades (mapa, entidades
+   y ficha de cada entidad). Cada fila abre el mismo expediente. Vista técnica oculta (interruptor «Evaluación del
+   modelo» en el engranaje o `?vista=tecnica`), nueve páginas: resultados en 2024 y 2025, evidencia del problema,
+   territorio y entidades, entrenamiento y prueba (línea de tiempo Entrenar / Ajustar / Probar / En uso, curvas de
+   aprendizaje y de validación, errores por segmento), modelo en uso, impacto, casos, costo-beneficio y datos y
+   arquitectura. Definiciones en la ayuda de cada cifra y encabezado y en «Cómo se calcula» (se abre solo si
    se pide); títulos declarativos calculados con los datos; sin emojis.
 
 ## Resultados
@@ -89,14 +94,15 @@ inicial y **5.627 quedan entre 45 % y 55 %**: se amontonan justo en el tope del 
 **Paridad (1.000 contratos de 2024 recalculados en vivo × 31 variables): 100 % de coincidencia, 0 diferencias.**
 La consulta en vivo calcula exactamente lo mismo que Spark.
 
-**Pruebas de humo: 23/23 el 18-nov** (`./infra/probar_app.sh`; 22 más la de HTTPS), incluidas la consulta en vivo,
+**Pruebas de humo: 23/23 el 18-nov** (`./infra/probar_app.sh`; entonces eran 22 más la de HTTPS; hoy el script
+tiene 25 más la de HTTPS, tras agregar las de definición única de alerta, niveles de la bandeja y perfil del contratista), incluidas la consulta en vivo,
 la búsqueda de hiperparámetros, el impacto, la evidencia del lago y que la base no sea accesible desde internet.
 
 ## Arquitectura
 
 ```
 LOTE (al corte):    SECOP ─► S3 raw ─► Spark trusted/refined ─► entrenamiento ─► PostgreSQL
-VELOCIDAD (diario): SECOP API ─► actualizador (6:00) ─► motor en línea ─► mismo modelo ─► PostgreSQL
+VELOCIDAD (2×/día): SECOP API ─► actualizador (6:00 y 16:00) ─► motor en línea ─► mismo modelo ─► PostgreSQL
 BAJO DEMANDA:       auditor ─► /consultar ─► SECOP API ─► motor en línea ─► mismo modelo ─► respuesta
 ```
 
@@ -113,13 +119,13 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
 | Motor en línea propio + prueba de paridad | Recalcular con Spark para cada consulta | Spark tarda minutos en arrancar; la consulta debe tardar segundos. La paridad demuestra que ambos caminos dan lo mismo. |
 | Historial en línea = foto al corte + contratos nuevos | Recalcular todo el historial en cada consulta | Recalcular exigiría cruzar millones de filas por consulta. La foto se renueva en cada reentrenamiento. |
 | Temporizador systemd en el servidor | Lambda + EventBridge | La lógica ya vive en el contenedor de la API con el modelo cargado; un temporizador es lo más simple y auditable. En producción: EventBridge Scheduler + ECS. |
-| Carga idempotente (INSERT ... ON CONFLICT con traslape de 3 días) | Insertar solo lo nuevo | Si un día falla, el siguiente lo recupera sin duplicar. |
+| Carga idempotente (INSERT ... ON CONFLICT sobre los IDs que faltan en la ventana de 120 días) | Insertar solo lo nuevo | Si un día falla, el siguiente lo recupera sin duplicar. |
 | Ordenar por ID antes de entrenar | Confiar en el orden de Spark | LightGBM muestrea filas; sin orden fijo, dos corridas dan modelos levemente distintos. |
 | Tope legal en salarios mínimos, con excepciones por tipo y régimen | Bandas de tamaño en pesos (Leve–Muy alta) | La ley mide el 50 % en SMMLV: un contrato de 2025 adicionado en 2026 (SMMLV +23 %) puede sumar ≈ 61,5 % en pesos sin pasar el tope; medir en pesos marcaba excesos que no lo son. El 13 % de los contratos es de régimen especial (sin Ley 80) y la interventoría tiene excepción propia. Las bandas tenían cortes elegidos a mano; el % real y el tope legal no. |
-| Tres páginas del auditor y una ficha única | Seis páginas (bandeja, consulta, priorizar, mapa, entidades, guía) | Las seis repetían la misma lista. Cada página responde ahora a una decisión distinta y toda fila abre la misma ficha (profundización), como pide el criterio de interactividad. |
+| Tres páginas del auditor (Bandeja, Expediente, Territorios y entidades) y un expediente único | Seis páginas (bandeja, consulta, priorizar, mapa, entidades, guía) | Las seis repetían la misma lista. Cada página responde ahora a una decisión distinta y toda fila abre la misma ficha (profundización), como pide el criterio de interactividad. |
 | Ayuda bajo demanda (encabezados, cifras, «Cómo se calcula») | Texto «De dónde sale» bajo cada cifra | El texto permanente competía con los datos. La trazabilidad sigue ahí, a un clic, y la guía de sustentación la documenta completa. |
 | Títulos declarativos calculados con los datos | Títulos en forma de pregunta o descriptivos | La rúbrica de visualización pide títulos que cuenten el hallazgo; se calculan para que nunca afirmen algo que los datos no muestran (si la correlación es baja, el título lo dice). |
-| Forma del gráfico según la pregunta | Barras para todo | Cuadrícula de 100 para «de cada 100 revisados», puntos para comparar métodos, pesas para antes/después, líneas para curvas, barra con meta para el tope legal, mapa para territorio, dona para una parte de un todo (2 o 3 partes, con etiqueta y leyenda). |
+| Forma del gráfico según la pregunta | Barras para todo | Cuadrícula de 100 para «de cada 100 revisados», puntos para comparar métodos, pesas para antes/después, líneas para curvas, barra con meta para el tope legal, mapa para territorio, barra 100 % apilada para una parte de un todo (el manual del curso desaconseja tortas y donas: el ángulo se compara peor que la longitud), barras divergentes para desviación frente al país, pesas (con y sin) para condiciones al firmar. |
 | Diagnóstico de sesgo y varianza (`modelo/diagnostico.py`) | Solo métricas de prueba | La rúbrica de aprendizaje automático pide curvas de aprendizaje o validación y errores por segmento; se calculan en el servidor con la misma partición y quedan en `/diagnostico`. |
 | Riesgo en pantalla entre 1 % y 99 % | Mostrar «100 %» | Una probabilidad de 0,996 redondeada a 100 % se lee como certeza. Solo cambia lo que se ve; el orden y los cálculos usan el valor exacto. |
 | Una sola cifra para «al azar» (la tasa del año) | Mostrar además el sorteo simulado | El sorteo daba 20,3 % y la tasa 21,2 %: dos números para lo mismo confundían. |

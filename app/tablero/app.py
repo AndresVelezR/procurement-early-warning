@@ -1,7 +1,8 @@
 """Señal Temprana · tablero. Solo habla con la API (nunca con la base): separa presentación de datos.
 
-Estructura del auditor (Inicio y tres pestañas, en el orden en que decide):
-  0. Inicio ..................... portada y tres accesos; «Abrir bandeja de entrada» es la acción principal.
+Estructura del auditor (Resumen y tres pestañas, en el orden en que decide):
+  0. Resumen .................... la pregunta principal en una pantalla: KPIs de los últimos 7 días y P1, P2, P4, P5
+                                  (preguntas en docs/formulacion.md); P3 a un clic.
   1. Bandeja de entrada ......... tengo k cupos: ¿qué contratos reviso? (probabilidad estimada al firmar).
   2. Expediente ................. ¿por qué quedó en la lista y qué pasó después? (predicción | resultado observado).
   3. Territorios y entidades .... ¿dónde y en qué entidades se concentra? (desviación OBSERVADA; drill-down
@@ -47,6 +48,9 @@ st.markdown(f"""
       font-size: .82rem; background: #ffffff;}}
   [data-testid="stPlotlyChart"], [data-testid="stDeckGlJsonChart"] {{background: #ffffff; border-radius: .5rem;}}
   [class*="st-key-tarjeta_"] {{background: #ffffff; gap: .1rem;}}
+  /* Streamlit resta 1rem bajo cada texto (lo compensa con el espacio entre bloques); con gap pequeño la minilínea
+     del KPI se monta sobre la comparación. */
+  [class*="st-key-tarjeta_kpi"] [data-testid="stMarkdownContainer"] {{margin-bottom: 0;}}
   .t-et {{font-size: .875rem; color: {TINTA_2};}}
   .t-val {{font-size: 2rem; font-weight: 650; line-height: 1.15; color: {TINTA}; font-variant-numeric: tabular-nums;}}
   .t-val.pred {{color: {PREDICCION};}}
@@ -91,7 +95,7 @@ if "vista_tecnica" not in st.session_state:
     st.session_state["vista_tecnica"] = st.query_params.get("vista") == "tecnica"
 
 AUDITOR = [
-    st.Page(auditor.inicio, title="Inicio", icon=":material/home:", url_path="inicio", default=True),
+    st.Page(auditor.resumen, title="Resumen", icon=":material/dashboard:", url_path="resumen", default=True),
     st.Page(auditor.revision, title="Bandeja de entrada", icon=":material/inbox:", url_path="bandeja"),
     st.Page(auditor.expediente, title="Expediente", icon=":material/description:", url_path="expediente"),
     st.Page(auditor.plan, title="Territorios y entidades", icon=":material/map:", url_path="territorios"),
@@ -115,7 +119,7 @@ if st.session_state["vista_tecnica"]:
 pg = st.navigation(paginas, position="top")
 # Página actual: el expediente la usa para su botón «Volver» (bandeja o territorios).
 st.session_state["_pagina"] = next((k for k, p in base.PAGINAS.items() if p.url_path == pg.url_path), "revision")
-en_inicio = st.session_state["_pagina"] == "inicio"
+en_inicio = False     # el Resumen lleva el encabezado completo (ya no hay portada)
 
 # ---------------------------------------------------------------------- encabezado
 fr = get_opcional("/frescura") or {}
@@ -136,7 +140,7 @@ else:
 with st.container(key="encabezado", horizontal=True, vertical_alignment="center", gap="small"):
     if not en_inicio:
         with st.container(key="logo_inicio", width=48):
-            st.page_link(base.PAGINAS["inicio"], label="Inicio", help="Volver a Inicio")
+            st.page_link(base.PAGINAS["inicio"], label="Resumen", help="Volver al resumen")
     st.markdown('' if en_inicio else '<div class="marca"><div><div class="nombre">Probabilidad de desviación '
                 'contractual</div><div class="sub">Contratos de SECOP II</div></div></div>', unsafe_allow_html=True,
                 width="stretch")

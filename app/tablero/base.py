@@ -42,7 +42,11 @@ MARCA = TINTA                                         # encabezado y acentos
 PREDICCION = "#00847E"                                # turquesa: todo lo que es estimación del modelo
 OBSERVADO = TINTA                                     # tinta: lo que pasó de verdad (SECOP II después de la firma)
 AMBAR, AMBAR_TEXTO, AMBAR_FONDO = "#c98a00", "#8a5a00", "#fff4dc"   # alerta definida (texto 5,4:1 sobre su fondo)
-AZUL, GRIS_OSC, GRIS, GRIS_CLARO = "#2a78d6", "#52606d", "#9aa5b1", "#cdd5dc"
+GRIS_OSC, GRIS, GRIS_CLARO = "#52606d", "#9aa5b1", "#cdd5dc"
+# El modelo tiene UN color en todo el tablero (manual: la misma entidad conserva su color). «AZUL» es el nombre
+# histórico que usan las páginas técnicas: hoy es el mismo turquesa de la predicción. El azul queda solo para
+# «menos que el país» en el mapa y en las barras divergentes (CLASES_TASA).
+AZUL = PREDICCION
 FONDO_ELEGIDA = "#d9efed"          # fila elegida en las tablas: turquesa muy claro, texto en tinta legible
 ROJO = AMBAR_TEXTO                                    # compatibilidad: las alertas ya no van en rojo sino en ámbar
 NARANJAS = ["#f0a06a", "#e0703c", "#bb4a1f", "#7f2a0e"]
@@ -321,37 +325,24 @@ def porcentajes_enteros(valores):
     return base_
 
 
-def circular_o_barras(partes, clave, unidad="contratos", alto=300, leyenda_abajo=False):
-    """Una parte de un todo, en circular o en barras horizontales equivalentes (mismos datos, colores y orden).
+def barra_100(partes, unidad="contratos", alto=200):
+    """Una parte de un todo en una barra 100 % apilada (el manual: composición = barras 100 %, nunca torta).
     partes = [(nombre, cantidad, color, color_del_texto)]. Las categorías deben ser EXCLUYENTES y sumar el total:
-    quien llama lo garantiza (p. ej. niveles por umbral de probabilidad). El selector queda visible encima.
-    leyenda_abajo: para columnas angostas (panel lateral), la leyenda va debajo del circular y no le quita ancho."""
-    total = sum(x[1] for x in partes)
-    forma = filtro("segmented_control", "Forma del gráfico", f"forma_{clave}", ["Circular", "Barras"], "Circular",
-                   label_visibility="collapsed", help="Los mismos datos en otra forma.") or "Circular"
-    nombres, valores = [x[0] for x in partes], [x[1] for x in partes]
-    # Un solo redondeo para las dos formas y para quien cite la cifra: enteros que suman 100 (porcentajes_enteros).
+    quien llama lo garantiza (p. ej. niveles por umbral de probabilidad). La leyenda, debajo, trae cantidad y %."""
+    valores = [x[1] for x in partes]
+    # Un solo redondeo para la barra, la leyenda y quien cite la cifra: enteros que suman 100 (porcentajes_enteros).
     pcts = porcentajes_enteros(valores)
-    textos = [f"{num(v)} ({p_} %)" if total else num(v) for v, p_ in zip(valores, pcts)]
-    if forma == "Circular":
-        fig = go.Figure(go.Pie(
-            labels=nombres, values=valores, sort=False, direction="clockwise", hole=0,
-            marker=dict(colors=[x[2] for x in partes], line=dict(color="white", width=2)),
-            text=[f"{p_} %" for p_ in pcts], customdata=textos, texttemplate="%{text}", textposition="inside",
-            insidetextorientation="horizontal", insidetextfont=dict(color=[x[3] for x in partes], size=14),
-            hovertemplate="%{label}: %{customdata} " + unidad + "<extra></extra>"))
-        fig.update_layout(height=alto, margin=dict(t=10, b=10, l=10, r=10),
-                          legend=dict(orientation="v", y=-0.04, x=0.5, xanchor="center", yanchor="top",
-                                      traceorder="normal") if leyenda_abajo else
-                          dict(orientation="v", y=0.5, x=1.02, yanchor="middle", traceorder="normal"))
-    else:
-        fig = go.Figure(go.Bar(
-            y=nombres, x=valores, orientation="h", marker=dict(color=[x[2] for x in partes]), width=0.6,
-            text=textos, textposition="outside", cliponaxis=False,
-            hovertemplate="%{y}: %{x:,.0f} " + unidad + "<extra></extra>"))
-        fig.update_layout(height=alto, showlegend=False, margin=dict(t=10, b=10, l=10, r=90),
-                          xaxis=dict(title=f"{unidad.capitalize()} (total {num(total)})", rangemode="tozero"),
-                          yaxis=dict(categoryorder="array", categoryarray=nombres[::-1], title=None, showgrid=False))
+    fig = go.Figure()
+    for (nombre, v, color, color_texto), p_ in zip(partes, pcts):
+        fig.add_bar(y=[""], x=[p_], orientation="h", name=f"{nombre}: {num(v)} ({p_} %)", width=0.9,
+                    marker=dict(color=color, line=dict(color="white", width=1.5)),
+                    text=[f"{p_} %" if p_ >= 7 else ""], textposition="inside", insidetextanchor="middle",
+                    textfont=dict(color=color_texto, size=14),
+                    hovertemplate=f"{nombre}: {num(v)} {unidad} ({p_} %)<extra></extra>")
+    fig.update_layout(barmode="stack", height=alto, margin=dict(t=4, b=4, l=4, r=4),
+                      xaxis=dict(range=[0, 100], visible=False, fixedrange=True),
+                      yaxis=dict(visible=False, fixedrange=True),
+                      legend=dict(orientation="v", y=-0.05, yanchor="top", x=0, traceorder="normal"))
     grafico(fig)
 
 

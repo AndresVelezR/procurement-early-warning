@@ -41,7 +41,7 @@ S3  refined/   1 fila por contrato: etiqueta, variables conocidas al firmar, his
 
 Todo corre en AWS (cuenta Do the Thing, us-east-2). Los datos reales nunca se descargan al portátil.
 
-**Operación en vivo:** cada madrugada (6:00, hora de Colombia) un temporizador (1) trae de datos.gov.co los contratos del
+**Operación en vivo:** dos veces al día (6:00 y 16:00, hora de Colombia) un temporizador (1) trae de datos.gov.co los contratos del
 alcance que aún no están en la base, comparando por ID en una ventana de 120 días (así entran también los publicados
 tarde), y los puntúa; y (2) reconcilia qué contratos ya tuvieron adición o prórroga, cuándo y de qué tamaño. Cualquier
 contrato se consulta en vivo por su ID o enlace de SECOP, con el mismo código de variables del entrenamiento (paridad
@@ -61,25 +61,31 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 **Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
 (Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
-**Dos vistas en el tablero:** la del auditor, que entra por **Inicio** (portada y tres accesos; «Abrir bandeja de
-entrada» es la acción principal) y sigue con tres pestañas en el orden en que decide. En las pantallas internas, el
-logo compacto lleva a Inicio.
-- **Bandeja de entrada:** cupos y filtros arriba; dos barras desde cero comparan las desviaciones esperadas al
-  priorizar y al escoger al azar entre los mismos elegibles. La tabla (7 filas con desplazamiento, ID del contrato,
-  fila elegida resaltada) y la ficha lateral (probabilidad, fecha de cálculo, motivo principal, resultado observado y
-  «Abrir expediente») se dividen 70/30 con un separador arrastrable; se puede ocultar la ficha, ampliar la tabla y ver
-  todas las columnas. En móvil la ficha va debajo. Después, la distribución de todos los elegibles por nivel (circular
-  o barras, con porcentajes que suman 100). Cupos, filtros, interruptores y fila elegida se conservan al volver.
+**Dos vistas en el tablero:** la del auditor, que entra por **Resumen** y sigue con tres pestañas en el orden en que
+decide. El logo lleva al Resumen.
+- **Resumen:** responde en una pantalla la pregunta de negocio principal y sus preguntas P1, P2, P4 y P5
+  ([docs/formulacion.md](docs/formulacion.md#preguntas-de-negocio-que-responde-el-tablero)). Arriba, cupos y filtros;
+  luego tres KPIs del mismo periodo (últimos 7 días) con su comparación (▲▼) y su tendencia; debajo, una cuadrícula de
+  cuatro gráficos cuyo título es la respuesta: P1 barras ordenadas de los k primeros con el umbral de probabilidad alta
+  (un clic abre el expediente, P3), P2 barras divergentes de departamentos frente al país, P4 condiciones al firmar
+  (con y sin cada una) y P5 desviados encontrados por el modelo, una regla y el azar con las mismas revisiones de 2024.
+- **Bandeja de entrada:** cupos y filtros arriba; los mismos tres KPIs del Resumen. Debajo, la tabla (7 filas con
+  desplazamiento, ID del contrato, fila elegida resaltada) y, a su lado, la distribución de todos los elegibles por
+  nivel (barra 100 % apilada, con porcentajes que suman 100) se dividen 65/35 con un separador arrastrable; se puede
+  ocultar el gráfico, ampliar la tabla y ver todas las columnas. La ficha del contrato elegido (probabilidad, fecha de cálculo, motivo principal,
+  resultado observado y «Abrir expediente») va debajo, a todo el ancho. Cupos, filtros, interruptores y fila elegida
+  se conservan al volver.
 - **Expediente:** separa la predicción al firmar (en turquesa: probabilidad, por qué y el historial de la entidad y del
   contratista) del resultado observado después (en tinta: valor y plazo en SECOP II). Desde ahí se abre el historial
   del contratista.
 - **Territorios y entidades:** desviación observada por departamento (con el hallazgo anotado en el mapa) y entidades
   frente a lo esperable para sus tipos de contrato. La ficha de cada entidad compara su tasa con lo esperable, el país
-  y la predicción para sus contratos en ejecución (puntos), muestra el estado de sus contratos (circular o barras) y su
+  y la predicción para sus contratos en ejecución (puntos), muestra el estado de sus contratos (barra 100 % apilada) y su
   evolución por año (líneas, solo con historial suficiente), y lleva a cada expediente.
 
-La vista técnica (resultados en 2024 y 2025 frente a una regla y al azar, entrenamiento y prueba, modelo en uso,
-impacto, casos, costo-beneficio, datos y arquitectura) está oculta y se abre con el engranaje o con `?vista=tecnica`.
+La vista técnica (nueve páginas: resultados en 2024 y 2025 frente a una regla y al azar, evidencia del problema,
+territorio y entidades, entrenamiento y prueba, modelo en uso, impacto, casos, costo-beneficio, datos y arquitectura)
+está oculta y se abre con el engranaje o con `?vista=tecnica`.
 La validación con usuarios sigue el protocolo de [docs/prueba_usabilidad.md](docs/prueba_usabilidad.md).
 
 ## Estructura

@@ -714,7 +714,7 @@ def evidencia():
         antes = fa[fa.anio <= 2024]
         tasa_antes = ponderado(antes, "tasa", "terminados")
         ult = fa.iloc[-1]
-        fig = go.Figure(go.Bar(x=fa["anio"].astype(str), y=fa["tasa"], marker_color=[GRIS] * (len(fa) - 1) + [NARANJAS[2]],
+        fig = go.Figure(go.Bar(x=fa["anio"].astype(str), y=fa["tasa"], marker_color=[GRIS] * (len(fa) - 1) + [TINTA],
                                text=[pct(v) for v in fa["tasa"]], textposition="outside", customdata=fa["terminados"],
                                hovertemplate="Firmados en %{x}: %{y:.1%} de %{customdata:,} terminados<extra></extra>"))
         fig.update_layout(title=f"{pct(tasa_antes)} de los contratos terminados de 2021–2024 tuvo adición o prórroga; "
