@@ -4,6 +4,10 @@ nunca leyendo la base o el archivo del modelo directamente: un solo punto de acc
 
 Operación:
   /bandeja      contratos recién firmados, priorizados (se alimenta dos veces al día con el actualizador).
+  /distribucion probabilidades de todos los por revisar de los últimos N días (curva de cupos e histograma) y conteos
+                por departamento y tipo.
+  /periodos     los mismos indicadores en los N días anteriores, medidos al cierre de cada periodo (comparación justa).
+  /condiciones  tasa de desviación con y sin cada condición conocida al firmar, entre los contratos terminados.
   /consultar    cualquier contrato de SECOP II por su ID o enlace, calculado EN VIVO contra datos.gov.co.
   /simular      "¿qué pesa en esta alerta?": cambia condiciones y recalcula (asociación del modelo, no causalidad).
   /seguimiento  aciertos en vivo: de los contratos que estaban vigentes, cuántos se han desviado según su riesgo.
@@ -262,6 +266,82 @@ def bandeja(dias: int = Query(7, ge=1, le=90), tipo: Optional[str] = None, depar
                                AS publicados_tarde
                       FROM v_contratos WHERE {where} AND {ventana}""", dias=dias, **p)
     return {"resumen": resumen, "contratos": filas}
+
+
+@app.get("/distribucion")
+def distribucion(dias: int = Query(7, ge=1, le=90), tipo: Optional[str] = None, departamento: Optional[str] = None,
+                 modalidad: Optional[str] = None, deps: Optional[str] = None):
+    """Los contratos por revisar de /bandeja (misma ventana, aún sin adición ni prórroga), resumidos para graficar:
+    todas sus probabilidades de mayor a menor (curva cupos → desviaciones esperadas e histograma) y cuántos hay por
+    departamento y por tipo de contrato, con y sin probabilidad alta."""
+    where, p = _filtros_sql(None, tipo, departamento, False, "alerta")
+    where, p = _extra(where, p, modalidad, deps=deps)
+    ventana = "llegada >= (SELECT max(coalesce(cargado, fecha_de_firma)) FROM contratos_riesgo) - make_interval(days => :dias)"
+    riesgos = [round(float(r["riesgo"]), 4) for r in consulta(
+        f"SELECT riesgo FROM v_contratos WHERE {where} AND {ventana} ORDER BY {ORDEN_RIESGO}", dias=dias, **p)]
+
+    def grupos(col):
+        return consulta(f"""SELECT {col} AS grupo, count(*) AS por_revisar,
+                                   count(*) FILTER (WHERE riesgo >= 0.5) AS alta
+                            FROM v_contratos WHERE {where} AND {ventana} AND {col} IS NOT NULL
+                            GROUP BY 1 ORDER BY 3 DESC, 2 DESC""", dias=dias, **p)
+    return {"riesgos": riesgos, "por_departamento": grupos("departamento"), "por_tipo": grupos("tipo_de_contrato")}
+
+
+@app.get("/periodos")
+def periodos(dias: int = Query(7, ge=1, le=90), n: int = Query(8, ge=2, le=12), tipo: Optional[str] = None,
+             departamento: Optional[str] = None, modalidad: Optional[str] = None, deps: Optional[str] = None):
+    """La misma ventana de /bandeja repetida hacia atrás: el periodo 0 son los últimos `dias` días (contados desde la
+    llegada más reciente), el 1 los `dias` anteriores, y así hasta n. Para que la comparación entre periodos sea justa,
+    «por revisar» se mide AL CIERRE DE CADA PERIODO: el contrato no tenía adición ni prórroga en esa fecha (no hoy;
+    si no, los periodos viejos se verían más vacíos solo porque tuvieron más tiempo para desviarse)."""
+    where, p = _filtros_sql(None, tipo, departamento, False)
+    where, p = _extra(where, p, modalidad, deps=deps)
+    return consulta(f"""
+        WITH fin AS (SELECT max(coalesce(cargado, fecha_de_firma))::timestamptz AS f FROM contratos_riesgo),
+             base AS (
+               SELECT greatest(ceil(extract(epoch FROM (SELECT f FROM fin) - llegada) / (86400.0 * :dias)) - 1, 0)::int
+                        AS periodo, riesgo, ya_desviado, fecha_desviacion
+               FROM v_contratos
+               WHERE {where} AND llegada >= (SELECT f FROM fin) - make_interval(days => :dias * :n)),
+             marcados AS (
+               SELECT periodo, riesgo,
+                      (NOT ya_desviado OR fecha_desviacion IS NULL OR fecha_desviacion::timestamptz >
+                       (SELECT f FROM fin) - make_interval(days => :dias * periodo)) AS por_revisar
+               FROM base)
+        SELECT g.periodo, count(m.riesgo) AS llegaron,
+               count(*) FILTER (WHERE m.por_revisar) AS por_revisar,
+               count(*) FILTER (WHERE m.por_revisar AND m.riesgo >= 0.5) AS alta,
+               coalesce(sum(m.riesgo) FILTER (WHERE m.por_revisar), 0) AS esperadas
+        FROM generate_series(0, :n - 1) AS g(periodo) LEFT JOIN marcados m USING (periodo)
+        GROUP BY g.periodo ORDER BY g.periodo""", dias=dias, n=n, **p)
+
+
+# Condiciones conocidas al firmar (las mismas del EDA, docs/eda_2026-11-16.json): nombre → expresión SQL que vale 1 o 0.
+CONDICIONES_SQL = {
+    "es_grupo": "vc.es_grupo", "pago_adelantado": "vc.pago_adelantado", "recursos_regalias": "vc.recursos_regalias",
+    "ley_garantias": "vc.ley_garantias", "cierre_vigencia": "vc.cierre_vigencia", "oferente_unico": "vc.oferente_unico",
+    "regimen_especial": "CASE WHEN c.regimen_especial THEN 1 ELSE 0 END",
+}
+
+
+@app.get("/condiciones")
+def condiciones(tipo: Optional[str] = None, departamento: Optional[str] = None, modalidad: Optional[str] = None,
+                desde: Optional[str] = None, hasta: Optional[str] = None, deps: Optional[str] = None):
+    """Tasa de desviación observada de los contratos TERMINADOS con y sin cada condición conocida al firmar, con los
+    filtros del tablero. Es asociación, no causa. (El EDA de entrenamiento, solo 2021-2022, sigue en /eda.)"""
+    where, p = _filtros_sql(None, tipo, departamento, False)
+    where, p = _extra(where, p, modalidad, desde, hasta, deps)
+    columnas = ", ".join(
+        f"count(*) FILTER (WHERE {e} = 1) AS {k}_n1, avg(c.y) FILTER (WHERE {e} = 1) AS {k}_t1, "
+        f"count(*) FILTER (WHERE {e} = 0) AS {k}_n0, avg(c.y) FILTER (WHERE {e} = 0) AS {k}_t0"
+        for k, e in CONDICIONES_SQL.items())
+    r = uno(f"""SELECT count(*) AS terminados, avg(c.y) AS tasa, {columnas}
+                FROM (SELECT * FROM v_contratos WHERE {where} AND censurado = 0) c
+                LEFT JOIN variables_contrato vc USING (id_contrato)""", **p) or {}
+    filas = [{"condicion": k, "con_n": r.get(f"{k}_n1") or 0, "con_tasa": r.get(f"{k}_t1"),
+              "sin_n": r.get(f"{k}_n0") or 0, "sin_tasa": r.get(f"{k}_t0")} for k in CONDICIONES_SQL]
+    return {"terminados": r.get("terminados") or 0, "tasa": r.get("tasa"), "condiciones": filas}
 
 
 @app.get("/contratos/{id_contrato}")
