@@ -12,8 +12,8 @@ Reglas de diseño que siguen todas las páginas (rúbrica de Visualización y pe
       - tinta #173452: texto y RESULTADOS OBSERVADOS (lo que registró SECOP II después de la firma);
       - turquesa #00847E: PREDICCIONES (probabilidad al firmar); rampa de un tono para el nivel (bajo, medio, alto);
       - gris claro #F3F6F8: fondo de los filtros;
-      - ámbar: alertas definidas (alerta abierta, posible exceso del tope), siempre con ícono y la palabra «Alerta»;
-      - azul/gris/terracota: por debajo/cerca/encima del promedio nacional (divergente, solo en el mapa);
+      - rojo: alertas definidas (alerta abierta, posible exceso del tope), siempre con ícono y la palabra «Alerta»;
+      - gris/rojo: por debajo o cerca / por encima del promedio nacional (mapa, barras divergentes y patrones);
       - rampa de tinta: estado observado de los contratos (oscuro = ya se desvió).
     Validados con el validador de paletas (contraste y daltonismo).
 """
@@ -41,21 +41,24 @@ FONDO_FILTROS = "#F3F6F8"
 MARCA = TINTA                                         # encabezado y acentos
 PREDICCION = "#00847E"                                # turquesa: todo lo que es estimación del modelo
 OBSERVADO = TINTA                                     # tinta: lo que pasó de verdad (SECOP II después de la firma)
-AMBAR, AMBAR_TEXTO, AMBAR_FONDO = "#c98a00", "#8a5a00", "#fff4dc"   # alerta definida (texto 5,4:1 sobre su fondo)
+# Estado «alerta» (manual: los colores de estado se reservan solo para estado y siempre van con ⚠/▲ y texto). Rojo
+# solo para lo que pide atención: alertas abiertas, tope legal, KPI que empeora, por encima del país o de lo esperable.
+# Contraste: marca 5,6:1 sobre blanco; texto 6,2:1 sobre su fondo.
+ALERTA, ALERTA_TEXTO, ALERTA_FONDO = "#c62828", "#b71c1c", "#fdecea"
 GRIS_OSC, GRIS, GRIS_CLARO = "#52606d", "#9aa5b1", "#cdd5dc"
 # El modelo tiene UN color en todo el tablero (manual: la misma entidad conserva su color). «AZUL» es el nombre
 # histórico que usan las páginas técnicas: hoy es el mismo turquesa de la predicción. El azul queda solo para
-# «menos que el país» en el mapa y en las barras divergentes (CLASES_TASA).
+# las páginas técnicas que lo usan con ese nombre.
 AZUL = PREDICCION
 FONDO_ELEGIDA = "#d9efed"          # fila elegida en las tablas: turquesa muy claro, texto en tinta legible
-ROJO = AMBAR_TEXTO                                    # compatibilidad: las alertas ya no van en rojo sino en ámbar
+ROJO = "#8a5a00"                                      # solo vista técnica: aporte que sube el riesgo (no es un estado)
 NARANJAS = ["#f0a06a", "#e0703c", "#bb4a1f", "#7f2a0e"]
 # Nivel de probabilidad: rampa ordinal turquesa de un tono (validada: monótona, pasos visibles, el más claro 2,1:1).
 NIVEL_COLOR = {"Bajo": "#6fbdb6", "Medio": "#00847e", "Alto": "#00504b"}
 NIVEL_TEXTO = {"Bajo": TINTA, "Medio": "#ffffff", "Alto": "#ffffff"}
-# Frente al promedio nacional: azul debajo, gris cerca, naranja encima (divergente con punto medio gris, validada).
-# Azul y terracota (no naranja: el ámbar queda solo para alertas). Validada: cada lado monótono y CVD ≥ 12 entre lados.
-CLASES_TASA = ["#2b5c8a", "#8fb3d6", "#dde3e8", "#e3a07f", "#9a3f1f"]
+# Frente al promedio nacional: gris debajo y cerca (contexto), rojo encima (alerta). Así «rojo = por encima del país»
+# significa lo mismo en el mapa, las barras divergentes y los patrones; lo de abajo no es un logro, es contexto.
+CLASES_TASA = ["#8d99a6", "#b9c3cc", "#dde3e8", "#ef9a9a", ALERTA]
 # Estado observado de los contratos (rampa de tinta, validada): oscuro = ya se desvió.
 ESTADO_COLOR = ["#173452", "#3f6286", "#6c8bab", "#a0b5ca"]
 COLOR_MODELO = {"Azar": GRIS_CLARO, "Regla: tipo de contrato": GRIS, "Regla: historial de la entidad": GRIS,
@@ -70,7 +73,7 @@ FUENTE = "IBM Plex Sans, system-ui, -apple-system, Segoe UI, sans-serif"
 
 pio.templates["senal"] = go.layout.Template(data=dict(bar=[go.Bar(cliponaxis=False, textfont=dict(color=TINTA))]), layout=dict(
     separators=",.", font=dict(family=FUENTE, size=13, color=TINTA), title=dict(text=""),
-    colorway=[PREDICCION, TINTA, GRIS, AMBAR], plot_bgcolor=SUPERFICIE, paper_bgcolor=SUPERFICIE,
+    colorway=[PREDICCION, TINTA, GRIS, GRIS_OSC], plot_bgcolor=SUPERFICIE, paper_bgcolor=SUPERFICIE,
     xaxis=dict(gridcolor=REJILLA, linecolor=EJE, zerolinecolor=EJE, tickfont=dict(color=TINTA_2),
                title=dict(font=dict(color=TINTA_2, size=12))),
     yaxis=dict(gridcolor=REJILLA, linecolor=EJE, zerolinecolor=EJE, tickfont=dict(color=TINTA_2),
@@ -276,7 +279,7 @@ def tarjeta(etiqueta, valor, nota=None, ayuda=None, contenedor=None, clase=""):
 
 
 def alerta(texto):
-    """Alerta definida: ámbar, con ícono y la palabra «Alerta» (nunca solo color)."""
+    """Alerta definida: rojo de estado, con ícono y la palabra «Alerta» (nunca solo color)."""
     return (f'<span class="alerta">⚠ Alerta · {texto}</span>')
 
 
@@ -503,7 +506,7 @@ def _estilo_tabla(df, fila_resaltada=None):
         if not isinstance(v, str):
             return ""
         if "tope" in v:
-            return f"color: {AMBAR_TEXTO}; background-color: {AMBAR_FONDO}; font-weight: 600"
+            return f"color: {ALERTA_TEXTO}; background-color: {ALERTA_FONDO}; font-weight: 600"
         return f"color: {TINTA}" if v != "Sin adición ni prórroga" else f"color: {TENUE}"
     s = df.style
     if "riesgo_pct" in df:

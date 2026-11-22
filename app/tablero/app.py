@@ -25,7 +25,7 @@ st.set_page_config(page_title="Probabilidad de desviación contractual", page_ic
 import base  # noqa: E402
 import auditor  # noqa: E402
 import tecnico  # noqa: E402
-from base import (AMBAR, AMBAR_FONDO, AMBAR_TEXTO, AYUDA_ALERTAS, AYUDA_NIVEL, AYUDA_RIESGO, DEFINICION_DESVIACION,  # noqa: E402
+from base import (ALERTA, ALERTA_FONDO, ALERTA_TEXTO, AYUDA_ALERTAS, AYUDA_NIVEL, AYUDA_RIESGO, DEFINICION_DESVIACION,  # noqa: E402
                   EJE, FONDO_FILTROS, MARCA, PREDICCION, TENUE, TINTA, TINTA_2, fecha_hora, get_opcional, pct,
                   tasa_habitual)
 
@@ -41,7 +41,7 @@ st.markdown(f"""
   .marca .nombre {{font-size: 1.15rem; font-weight: 700; color: {MARCA}; line-height: 1.15;}}
   .marca .sub {{font-size: .82rem; color: {TINTA_2};}}
   .frescura {{font-size: .8rem; color: {TENUE}; text-align: right;}}
-  .frescura.atraso {{color: {AMBAR_TEXTO}; font-weight: 600;}}
+  .frescura.atraso {{color: {ALERTA_TEXTO}; font-weight: 600;}}
   [data-testid="stMetricValue"] {{font-weight: 600;}}
   /* Barra de filtros: gris claro, alineada con el contenido. */
   .st-key-barra_filtros {{background: {FONDO_FILTROS}; border-radius: .6rem; padding: .55rem .8rem; margin-bottom: .9rem;}}
@@ -55,7 +55,7 @@ st.markdown(f"""
   .t-et {{font-size: .875rem; color: {TINTA_2};}}
   .t-val {{font-size: 2rem; font-weight: 650; line-height: 1.15; color: {TINTA}; font-variant-numeric: tabular-nums;}}
   .t-val.pred {{color: {PREDICCION};}}
-  .t-val.aviso {{color: {AMBAR_TEXTO};}}
+  .t-val.aviso {{color: {ALERTA_TEXTO};}}
   .t-nota {{font-size: .85rem; color: {TINTA_2}; margin-top: .25rem;}}
   .bajada {{font-size: .95rem; color: {TINTA_2}; margin: -.2rem 0 .9rem; max-width: 70rem;}}
   .anota {{font-size: .85rem; color: {TINTA_2}; border-left: 3px solid {EJE}; padding: .1rem 0 .1rem .6rem; margin: .2rem 0 .6rem;}}
@@ -65,7 +65,7 @@ st.markdown(f"""
   .columna.pred {{color: {PREDICCION}; border-color: {PREDICCION};}}
   .columna.obs {{color: {TINTA}; border-color: {TINTA};}}
   .columna-nota {{font-size: .82rem; color: {TINTA_2}; margin-bottom: .7rem;}}
-  .alerta {{background: {AMBAR_FONDO}; color: {AMBAR_TEXTO}; border: 1px solid {AMBAR}; border-radius: 999px;
+  .alerta {{background: {ALERTA_FONDO}; color: {ALERTA_TEXTO}; border: 1px solid {ALERTA}; border-radius: 999px;
       padding: .15rem .6rem; font-size: .82rem; font-weight: 650; display: inline-block; margin: .1rem 0 .3rem;}}
   .definicion {{font-size: .85rem; color: {TINTA_2}; background: {FONDO_FILTROS}; border-radius: .4rem; padding: .5rem .7rem;}}
   .st-key-panel_fila {{background: #ffffff; border-top: 4px solid {PREDICCION} !important;}}
@@ -160,7 +160,7 @@ with st.container(key="encabezado", horizontal=True, vertical_alignment="center"
 **Desviación.** {DEFINICION_DESVIACION}
 
 **Predicción y resultado.** En turquesa, lo que estima el modelo con los datos del día de la firma. En tinta, lo que
-SECOP II registró después (el resultado observado). En ámbar y con la palabra «Alerta», las alertas definidas.
+SECOP II registró después (el resultado observado). En rojo y con la palabra «Alerta», las alertas definidas.
 
 **Alerta abierta.** {AYUDA_ALERTAS}
 

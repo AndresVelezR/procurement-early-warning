@@ -30,7 +30,7 @@ from base import (AYUDA_ALERTAS, AYUDA_ESTADO, AYUDA_PLAZO, AYUDA_RIESGO, AYUDA_
                   geojson_departamentos, get, get_opcional, grafico, interruptor, jurisdiccion, millones, nivel, num,
                   pct, pct_riesgo, pesos, poner, porcentajes_enteros, post, preparar, region_de, separador_arrastrable,
                   tabla_contratos, tasa_habitual, titulo, vacio, vista)
-from base import (AMBAR, AMBAR_FONDO, AMBAR_TEXTO, DEFINICION_DESVIACION, ESTADO_COLOR, OBSERVADO, PREDICCION, alerta,
+from base import (ALERTA, ALERTA_FONDO, ALERTA_TEXTO, DEFINICION_DESVIACION, ESTADO_COLOR, OBSERVADO, PREDICCION, alerta,
                   calculo, barra_100)
 
 
@@ -156,7 +156,7 @@ AYUDA_KPI_FUERA = "Por revisar con probabilidad alta que no caben en sus cupos."
 
 
 def _cambio(actual, anterior, dias, mejor=None):
-    """Comparación con el periodo anterior: flecha, porcentaje y el valor anterior. Ámbar solo si empeora."""
+    """Comparación con el periodo anterior: flecha, porcentaje y el valor anterior. Rojo solo si empeora."""
     if anterior is None:
         return f"<span style='color:{TENUE}'>Sin periodo anterior para comparar</span>"
     if actual == anterior:
@@ -165,7 +165,7 @@ def _cambio(actual, anterior, dias, mejor=None):
     peor = (mejor == "baja" and sube) or (mejor == "sube" and not sube)
     cambio = f"{pct(abs(actual - anterior) / anterior)} " if anterior else ""
     texto = f"{'▲' if sube else '▼'} {cambio}frente a los {dias} días anteriores ({num(anterior)})"
-    return f"<span style='color:{AMBAR_TEXTO if peor else TINTA_2};font-weight:{600 if peor else 400}'>{texto}</span>"
+    return f"<span style='color:{ALERTA_TEXTO if peor else TINTA_2};font-weight:{600 if peor else 400}'>{texto}</span>"
 
 
 def _linea_kpi(serie, clave):
@@ -206,7 +206,7 @@ def _fila_kpis(sel, n, alto, medio, per, dias):
          _cambio(alto, previo(serie_alto), dias, mejor="baja"), AYUDA_KPI_ALTA.format(d=dias), serie_alto)
     veces = esperadas / azar if azar else None
     if veces:
-        color = TINTA_2 if veces >= 1 else AMBAR_TEXTO
+        color = TINTA_2 if veces >= 1 else ALERTA_TEXTO
         nota = (f"<span style='color:{color}'>{'▲' if veces >= 1 else '▼'} {num(veces, 1)} veces el azar "
                 f"({num(azar, 1)})</span>")
     else:
@@ -214,8 +214,10 @@ def _fila_kpis(sel, n, alto, medio, per, dias):
     _kpi(c3, "esp", f"Desviaciones esperadas · {k} cupos", num(esperadas, 1), nota, AYUDA_KPI_ESP, clase="pred")
     fuera = max(alto - k, 0)
     _kpi(c4, "fuera", f"Probabilidad alta fuera de los cupos", num(fuera),
-         f"<span style='color:{AMBAR_TEXTO if fuera else TINTA_2}'>{'▲' if fuera else '='} de {num(alto)} con "
-         f"probabilidad alta</span>", AYUDA_KPI_FUERA, clase="aviso" if fuera else "")
+         (f"<span style='color:{ALERTA_TEXTO};font-weight:600'>⚠ de {num(alto)} con probabilidad alta no caben en "
+          f"{k} cupos</span>" if fuera else
+          f"<span style='color:{TINTA_2}'>= los {k} cupos cubren los {num(alto)} con probabilidad alta</span>"),
+         AYUDA_KPI_FUERA, clase="aviso" if fuera else "")
 
 
 def _curva_cupos(riesgos, k, alto, dias):
@@ -607,7 +609,7 @@ def _patrones(q, deps, nit, p0, interactivo=False):
     for i, m_ in enumerate(mods):
         for j, t_ in enumerate(tipos):
             fig.add_annotation(x=t_, y=corta[m_], text=txt[i][j], showarrow=False,
-                               font=dict(size=12, color="#ffffff" if z[i][j] in (0, 4) else TINTA))
+                               font=dict(size=12, color="#ffffff" if z[i][j] == 4 else TINTA))
     elegido = (st.session_state.get("f_tipo"), st.session_state.get("f_modalidad"))
     fig.add_scatter(x=hx, y=[corta[m_] for m_ in hy], mode="markers", marker=dict(symbol="square", size=34, color="rgba(0,0,0,0)",
                                                            line=dict(color=[TINTA if (a, b) == elegido else "rgba(0,0,0,0)"
@@ -787,9 +789,10 @@ def _deps_divergentes(terr, p0, reg, dep):
     fig = go.Figure(go.Bar(
         y=[f"<b>{NOMBRE_CORTO_DEP.get(x, x)}</b>" if elegido and x == dep else NOMBRE_CORTO_DEP.get(x, x)
            for x in t["departamento"]], x=t["dif"], orientation="h", width=0.72,
-        marker=dict(color=[CLASES_TASA[4] if x > 0 else CLASES_TASA[0] for x in t["dif"]],
+        # Mismas clases y colores que el mapa: cerca del país (±2 puntos) en gris neutro; rojo solo por encima.
+        marker=dict(color=[CLASES_TASA[_clase(round(x, 1) / 100, n_)] for x, n_ in zip(t["dif"], t["terminados"])],
                     opacity=[1 if not elegido or d == dep else 0.3 for d in t["departamento"]]),
-        text=[f"{'+' if x > 0 else '−' if x < 0 else ''}{num(abs(x))} · {pct(r_)}" for x, r_ in
+        text=[f"{'+' if x > 0 else '−' if x < 0 else ''}{num(abs(x), 1 if abs(x) < 10 else 0)} · {pct(r_)}" for x, r_ in
               zip(t["dif"], t["tasa_observada"])],
         textposition="outside", cliponaxis=False, textfont=dict(size=11),
         customdata=[f"{pct(r_)} de {num(n_)} terminados ({'+' if x > 0 else '−' if x < 0 else ''}{num(abs(x))} puntos)"
@@ -822,22 +825,32 @@ def _entidades_barras(e, nit):
         return
     st.session_state["_orden_ent_barras"] = t["nit_entidad"].tolist()
     st.session_state.setdefault("_nombres_entidades", {}).update(dict(zip(t["nit_entidad"], t["nombre_entidad"])))
-    fig = go.Figure(go.Bar(
-        y=[textwrap.shorten(str(x), 38, placeholder="…") for x in t["nombre_entidad"]], x=t["de_mas"],
-        orientation="h", width=0.72,
-        marker=dict(color=CLASES_TASA[4], line=dict(color=[TINTA if x == nit else "rgba(0,0,0,0)"
-                                                           for x in t["nit_entidad"]], width=2.5)),
+    # Exceso claro: más desviados de los esperables por tipo de lo que explica el azar (z ≥ 3,09, 99,8 %; nivel exigente
+    # porque se comparan cientos de entidades a la vez). Solo esas van en rojo y con ⚠; el resto, gris de contexto.
+    esp = (t["desviados_terminados"] - t["de_mas"]).clip(lower=0.5)   # lo esperable por tipo, el mismo de «de más»
+    pe = (esp / t["terminados"]).clip(0.01, 0.99)
+    claro = ((t["desviados_terminados"] - esp) / np.sqrt(t["terminados"] * pe * (1 - pe)) >= 3.09).tolist()
+    nombres = [("⚠ " if c else "") + textwrap.shorten(str(x), 36, placeholder="…")
+               for x, c in zip(t["nombre_entidad"], claro)]
+    fig = go.Figure(go.Bar(   # eje por posición: dos entidades con el mismo nombre corto no se funden en una barra
+        y=list(range(len(t))), x=t["de_mas"], orientation="h", width=0.72, showlegend=False,
+        marker=dict(color=[ALERTA if c else GRIS for c in claro],
+                    line=dict(color=[TINTA if x == nit else "rgba(0,0,0,0)" for x in t["nit_entidad"]], width=2.5)),
         text=[f"+{num(x)} · {pct(r_)}" for x, r_ in zip(t["de_mas"], t["tasa_observada"])],
         textposition="outside", cliponaxis=False, textfont=dict(size=11),
         customdata=np.c_[t["nombre_entidad"], t["departamento"].fillna("—"), t["desviados_terminados"],
                          t["terminados"], t["esperados_por_tipo"].fillna(0)],
         hovertemplate="<b>%{customdata[0]}</b> · %{customdata[1]}<br>%{customdata[2]:,.0f} desviados de "
                       "%{customdata[3]:,.0f} terminados; esperables %{customdata[4]:,.0f}<extra></extra>"))
-    fig.update_layout(height=max(320, 50 + 22 * len(t)), margin=dict(t=10, b=40, l=10, r=70), showlegend=False,
+    for nombre_, color_ in (("⚠ Exceso claro (más de lo que explica el azar)", ALERTA), ("Por encima de lo esperable", GRIS)):
+        fig.add_bar(x=[None], y=[None], name=nombre_, marker_color=color_, hoverinfo="skip")
+    fig.update_layout(height=max(340, 80 + 22 * len(t)), margin=dict(t=30, b=40, l=10, r=70), barmode="overlay",
+                      legend=dict(orientation="h", y=1.0, yanchor="bottom", x=0, font=dict(size=11)),
                       xaxis=dict(title="Desviaciones observadas por encima de las esperables", rangemode="tozero",
                                  range=[0, t["de_mas"].max() * 1.3]),
                       yaxis=dict(autorange="reversed", automargin=True, title=None, showgrid=False,
-                                 tickfont=dict(size=11)))
+                                 tickfont=dict(size=11), tickmode="array", tickvals=list(range(len(t))),
+                                 ticktext=nombres))
     grafico(fig, clave="g_entidades", al_elegir=_clic_ent_barras)
 
 
@@ -872,9 +885,11 @@ def plan():
     tarjeta(f"Desviación observada · {lugar}", pct(tasa_a) if tasa_a is not None else "—",
             f"{num(n_t)} terminados, firmados {a0}–{a1}" + ("" if lugar == "país" else f" · país {pct(p0)}"),
             "De los contratos ya terminados, la parte que tuvo adición en valor o prórroga.", k[0])
-    tarjeta("Departamentos por encima del país", f"{num(int((fiables['tasa_observada'] > p0).sum()))} de "
-            f"{num(len(fiables))}", f"con {MIN_TERMINADOS} o más terminados",
-            "Departamentos cuya tasa de desviación observada es mayor que la del país con los mismos filtros.", k[1])
+    encima = int(((fiables["tasa_observada"] - p0) * 100).round(1).ge(2).sum())   # los mismos que van en rojo
+    tarjeta("Departamentos 2 o más puntos por encima del país", f"{num(encima)} de {num(len(fiables))}",
+            f"con {MIN_TERMINADOS} o más terminados",
+            "Departamentos cuya tasa de desviación observada supera la del país (mismos filtros) en 2 puntos o más: "
+            "los que van en rojo en el gráfico y en el mapa.", k[1])
     tarjeta("Entidades por encima de lo esperable",
             f"{num(int((e['de_mas'] > 0).sum()))} de {num(len(e))}" if not e.empty else "—",
             "con 10 o más contratos", AYUDA_DE_MAS, k[2])
@@ -888,7 +903,7 @@ def plan():
             ver = vista("deps", {"Barras": ":material/bar_chart:", "Mapa": ":material/map:"})
         with cab:
             titulo(f"Desviación observada por departamento frente al país · firmados {a0}–{a1}",
-                   f"Contratos terminados. Terracota: más que el país; azul: menos. Solo departamentos con "
+                   f"Contratos terminados. Rojo: por encima del país (claro: 2 a 6 puntos; intenso: más de 6); gris: a menos de 2 puntos o por debajo. Solo departamentos con "
                    f"{MIN_TERMINADOS} o más terminados. Un clic en un departamento filtra la página.")
         if ver == "Mapa":
             _mapa(terr, p0, v["reg"], v["dep"])
@@ -900,7 +915,8 @@ def plan():
             ver_e = vista("entidades", {"Barras": ":material/bar_chart:", "Tabla": ":material/table_rows:"})
         with cab:
             titulo("Entidades: desviaciones por encima de lo esperable por tipo de contrato",
-                   f"{AYUDA_DE_MAS} Un clic en una entidad abre su ficha debajo.")
+                   f"{AYUDA_DE_MAS} En rojo y con ⚠, las que tienen más de lo que explica el azar (prueba al "
+                   "99,8 %, exigente porque se comparan cientos de entidades). Un clic en una entidad abre su ficha debajo.")
         if e.empty:
             st.info("Ninguna entidad con 10 o más contratos con estos filtros.")
         elif ver_e == "Tabla":
@@ -1079,7 +1095,7 @@ def _linea_tiempo(nit, fila, q):
     if len(ad):
         sobre = ad["excede_tope"].fillna(False).astype(bool)
         for mask, nombre_, color in ((~sobre, "Observado: adición en valor", OBSERVADO),
-                                     (sobre, "⚠ Alerta: posible exceso del tope", AMBAR)):
+                                     (sobre, "⚠ Alerta: posible exceso del tope", ALERTA)):
             g = ad[mask]
             if len(g):
                 fig.add_scatter(y=g["etq"], x=g["primera_adicion_valor"], mode="markers", name=nombre_,
@@ -1094,7 +1110,7 @@ def _linea_tiempo(nit, fila, q):
                                  automargin=True, title=None))
     titulo(f"Sus contratos en el tiempo: firma, fin pactado y desviaciones ({num(len(c))} de {num(total)})",
            "De la firma al fin pactado (primero los en ejecución). Turquesa: probabilidad al firmar. Tinta: lo "
-           "observado después (rayado = prórroga, rombo = primera adición en valor; ámbar = posible exceso del tope). "
+           "observado después (rayado = prórroga, rombo = primera adición en valor; rojo = posible exceso del tope). "
            "Un clic en una barra abre el expediente."
            + (f" {sin_plazo} contratos sin plazo registrado no se dibujan." if sin_plazo else ""))
     ev = grafico(fig, clave=f"g_linea_{nit}")
@@ -1208,7 +1224,7 @@ def _ejecucion(va, c, tipo):
     hoy = pd.Timestamp.now()
     p_val = va.get("pct_valor_smmlv") if not vacio(va.get("pct_valor_smmlv")) else va.get("pct_valor")
     if va["con_adicion"] and va["comparable"] and not vacio(p_val):
-        color = AMBAR if tope.get("estado") in ("excede", "posible_exceso") else OBSERVADO
+        color = ALERTA if tope.get("estado") in ("excede", "posible_exceso") else OBSERVADO
         filas.append(("Valor", 1 + p_val, color, f"+{pct(p_val)}"))
     plazo = va.get("plazo_inicial_dias")
     dias = va.get("dias_prorroga") or 0
@@ -1226,7 +1242,7 @@ def _ejecucion(va, c, tipo):
     con_tope = any(f[0] == "Valor" for f in filas) and tope.get("estado") != "no_aplica"
     if con_tope:
         i_val = [f[0] for f in filas][::-1].index("Valor")
-        fig.add_shape(type="line", x0=1.5, x1=1.5, y0=i_val - 0.4, y1=i_val + 0.4, line=dict(color=AMBAR, width=2.5))
+        fig.add_shape(type="line", x0=1.5, x1=1.5, y0=i_val - 0.4, y1=i_val + 0.4, line=dict(color=ALERTA, width=2.5))
     xmax = max(1.75, max(f[1] for f in filas) * 1.3)
     marcas = [0, 0.5, 1] + ([1.5] if con_tope else []) + [x / 2 for x in range(4 if con_tope else 3, int(xmax * 2) + 1)]
     textos = {0: "0", 0.5: "50 %", 1: "<b>Pactado (100 %)</b>", 1.5: "<b>Tope legal 150 %</b>" if con_tope else "150 %"}
