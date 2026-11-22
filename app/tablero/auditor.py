@@ -10,6 +10,7 @@
   Evidencia ........ (vista técnica) la prueba 2024 con casos reales.
 """
 import math
+from functools import partial
 import re
 import textwrap
 from pathlib import Path
@@ -220,6 +221,14 @@ def _fila_kpis(sel, n, alto, medio, per, dias):
          AYUDA_KPI_FUERA, clase="aviso" if fuera else "")
 
 
+def _clic_curva(clave):
+    """Un clic en la curva fija los cupos en ese punto: el tablero entero se recalcula con ellos."""
+    puntos = ((st.session_state.get(clave) or {}).get("selection") or {}).get("points") or []
+    if puntos and puntos[0].get("x") is not None:
+        cupos = int(min(max(round(float(puntos[0]["x"])), 1), CUPOS_MAX))
+        st.session_state["f_cupos"] = st.session_state["w_cupos"] = cupos
+
+
 def _curva_cupos(riesgos, k, alto, dias):
     """Simulación de cupos: desviaciones esperadas acumuladas en orden de probabilidad frente al azar, para 1…N cupos."""
     r = np.asarray(riesgos, dtype=float)
@@ -229,16 +238,22 @@ def _curva_cupos(riesgos, k, alto, dias):
     xmax = int(min(n, max(3 * k, alto * 1.4, 30)))
     titulo(f"Desviaciones esperadas según los cupos · últimos {dias} días",
            "Turquesa: suma acumulada de las probabilidades, del contrato más probable al menos probable. Gris: los "
-           "mismos cupos escogidos al azar. Franja: contratos con probabilidad alta (≥ 50 %).")
+           "mismos cupos escogidos al azar. Franja: contratos con probabilidad alta (≥ 50 %). Un clic en la curva "
+           f"fija los cupos en ese punto (máximo {CUPOS_MAX}).")
     fig = go.Figure()
     if alto:
         fig.add_vrect(x0=0.5, x1=alto + 0.5, fillcolor=PREDICCION, opacity=0.08, line_width=0, layer="below")
         fig.add_scatter(x=[None], y=[None], mode="markers", name="Probabilidad alta",
                         marker=dict(symbol="square", size=12, color="rgba(0,132,126,.18)"))
     fig.add_scatter(x=xs, y=azar, mode="lines", name="Al azar", line=dict(color=GRIS, width=2, dash="dash"),
-                    hovertemplate="Con %{x} cupos al azar: %{y:.1f}<extra></extra>")
-    fig.add_scatter(x=xs, y=y, mode="lines", name="En orden de probabilidad", line=dict(color=PREDICCION, width=3),
-                    hovertemplate="Con %{x} cupos: %{y:.1f} desviaciones esperadas<extra></extra>")
+                    hoverinfo="skip")
+    # Marcadores invisibles en cada cupo: hacen clicable la curva sin cambiar cómo se ve (también al seleccionar).
+    invisible = dict(marker=dict(opacity=0))
+    fig.add_scatter(x=xs, y=y, mode="lines+markers", name="En orden de probabilidad",
+                    line=dict(color=PREDICCION, width=3), marker=dict(size=10, opacity=0, color=PREDICCION),
+                    selected=invisible, unselected=invisible, customdata=azar,
+                    hovertemplate="<b>Con %{x} cupos</b><br>En orden de probabilidad: %{y:.1f} desviaciones esperadas"
+                                  "<br>Al azar: %{customdata:.1f}<br><i>Clic: usar estos cupos</i><extra></extra>")
     kk = min(k, n)
     fig.add_vline(x=kk, line_color=TINTA, line_width=1.2, line_dash="dot",
                   annotation_text=f"{kk} cupos", annotation_position="top", annotation_font=dict(color=TINTA, size=12))
@@ -250,8 +265,29 @@ def _curva_cupos(riesgos, k, alto, dias):
                       legend=dict(orientation="h", y=1.12, x=0, yanchor="bottom"),
                       xaxis=dict(title="Cupos de revisión", range=[0, xmax + 0.5], rangemode="tozero"),
                       yaxis=dict(title="Desviaciones esperadas", rangemode="tozero",
-                                 range=[0, max(y[xmax - 1], 1) * 1.12]))
-    grafico(fig)
+                                 range=[0, max(y[xmax - 1], 1) * 1.12]), hovermode="x", clickmode="event+select")
+    # Clave que cambia con los cupos: el gráfico nace sin selección y el siguiente clic cuenta a la primera.
+    grafico(fig, clave=f"g_curva_{kk}", al_elegir=partial(_clic_curva, f"g_curva_{kk}"))
+
+
+def _ficha_corta(r):
+    """Texto del tooltip de un contrato de la lista: entidad, contrato, valor y plazo pactados, probabilidad y el dato
+    que más la sube. Todo conocido el día de la firma."""
+    def campo(c):
+        v = r.get(c)
+        return "—" if vacio(v) or v == "" else str(v)
+    motivo = textwrap.shorten(campo("motivo_1").rstrip("."), 70, placeholder="…")
+    plazo = r.get("plazo_dias") if not vacio(r.get("plazo_dias")) else r.get("duracion_pactada_dias")
+    percentil = r.get("percentil_en_anio")
+    return (f"<b>{textwrap.shorten(campo('nombre_entidad'), 60, placeholder='…')}</b><br>"
+            f"{campo('id_contrato')} · firmado el {fecha(r.get('fecha_de_firma'))}<br>"
+            f"{campo('tipo_de_contrato')} · {campo('modalidad_de_contratacion')} · {campo('departamento')}<br>"
+            f"Valor al firmar: $ {millones(r.get('valor_inicial'))} millones · plazo: "
+            f"{num(plazo) if not vacio(plazo) else '—'} días<br>"
+            f"<b>Probabilidad de desviación: {pct_riesgo(r.get('riesgo'))}</b>"
+            + (f" (mayor que el {pct(min(float(percentil), 0.99))} de los firmados en su año)"
+               if not vacio(percentil) else "")
+            + f"<br>Lo que más la sube: {motivo}<br><i>Clic: abrir el expediente</i>")
 
 
 def _primeros(sel, k):
@@ -278,9 +314,10 @@ def _primeros(sel, k):
         y=etiquetas, x=vis["riesgo"], orientation="h", width=0.7,
         marker_color=[PREDICCION if x >= UMBRAL_ALTA else GRIS for x in vis["riesgo"]],
         text=[pct_riesgo(x) for x in vis["riesgo"]], textposition="outside", cliponaxis=False,
-        customdata=np.stack([vis["id_contrato"], vis["tipo_de_contrato"], vis["departamento"].fillna("—")], axis=-1),
-        hovertemplate="%{y}<br>%{customdata[0]} · %{customdata[1]} · %{customdata[2]}<br>Probabilidad: %{text}"
-                      "<extra></extra>"))
+        # Ficha corta al pasar el mouse: lo necesario para decidir si se abre el expediente sin salir de la página.
+        customdata=[_ficha_corta(r) for r in vis.to_dict("records")],
+        hovertemplate="%{customdata}<extra></extra>",
+        hoverlabel=dict(bgcolor="white", bordercolor=GRIS, font=dict(color=TINTA, size=12), align="left")))
     fig.add_vline(x=UMBRAL_ALTA, line_dash="dash", line_color=TINTA, line_width=1.5, annotation_text="Alta: 50 %",
                   annotation_position="top", annotation_font_color=TINTA)
     fig.update_layout(height=max(285, 60 + 21 * len(vis)), margin=dict(t=24, b=36, l=10, r=44), showlegend=False,
@@ -762,8 +799,8 @@ def _tabla_entidades(e):
                  })
 
 
-def _clic_deps():
-    ev = st.session_state.get("g_deps") or {}
+def _clic_deps(clave="g_deps"):
+    ev = st.session_state.get(clave) or {}
     puntos = (ev.get("selection") or {}).get("points") or []
     lista = st.session_state.get("_orden_deps") or []
     if puntos:
@@ -804,11 +841,11 @@ def _deps_divergentes(terr, p0, reg, dep):
                       xaxis=dict(range=[-lim, lim], title=f"Puntos frente al país ({pct(p0)})", zeroline=False),
                       yaxis=dict(autorange="reversed", automargin=True, title=None, showgrid=False,
                                  tickfont=dict(size=11)))
-    grafico(fig, clave="g_deps", al_elegir=_clic_deps)
+    grafico(fig, clave=f"g_deps_{dep}", al_elegir=partial(_clic_deps, f"g_deps_{dep}"))
 
 
-def _clic_ent_barras():
-    ev = st.session_state.get("g_entidades") or {}
+def _clic_ent_barras(clave="g_entidades"):
+    ev = st.session_state.get(clave) or {}
     puntos = (ev.get("selection") or {}).get("points") or []
     lista = st.session_state.get("_orden_ent_barras") or []
     if puntos:
@@ -851,7 +888,7 @@ def _entidades_barras(e, nit):
                       yaxis=dict(autorange="reversed", automargin=True, title=None, showgrid=False,
                                  tickfont=dict(size=11), tickmode="array", tickvals=list(range(len(t))),
                                  ticktext=nombres))
-    grafico(fig, clave="g_entidades", al_elegir=_clic_ent_barras)
+    grafico(fig, clave=f"g_entidades_{nit}", al_elegir=partial(_clic_ent_barras, f"g_entidades_{nit}"))
 
 
 def plan():
