@@ -25,10 +25,14 @@ periodo + referencia + acción**. Esta sección es la fuente de verdad: el table
 - **Desviación:** al menos una adición en valor o una prórroga registrada en SECOP II. No implica irregularidad.
 - **Probabilidad de desviación:** la estima el modelo en uso con lo que se sabía el día de la firma; no cambia después.
 - **Alcance:** contratos de obra, interventoría, consultoría, suministros y compraventa.
-- **Últimos 7 días:** los 7 días anteriores a la llegada más reciente a la base. Se cuenta desde la última llegada, no
-  desde hoy, porque SECOP II publica con uno o dos días de retraso.
-- **Elegibles:** contratos del alcance que llegaron en los últimos 7 días y aún no tienen adición ni prórroga.
-- **k (cupos):** cuántos contratos puede revisar el equipo: 5, 10, 20 o 50 (por defecto, 10).
+- **Últimos N días:** los N días anteriores a la llegada más reciente a la base (N lo elige el auditor, de 1 a 90; por
+  defecto 7, porque la decisión es semanal). Se cuenta desde la última llegada, no desde hoy, porque SECOP II publica
+  con uno o dos días de retraso.
+- **Elegibles (por revisar):** contratos del alcance que llegaron en los últimos N días y aún no tienen adición ni
+  prórroga.
+- **k (cupos):** cuántos contratos puede revisar el equipo; lo escribe el auditor, de 1 a 200 (por defecto, 10). El
+  tope de 200 es el máximo razonable para un equipo en una semana y mantiene la lista legible; los días tienen tope de
+  90 porque después la «alerta temprana» ya no es temprana.
 - **Niveles:** alta, 50 % o más; media, de 30 % a 50 %; baja, menos de 30 %.
 - **Tasa observada:** de los contratos ya terminados, la parte que se desvió.
 
@@ -36,7 +40,7 @@ periodo + referencia + acción**. Esta sección es la fuente de verdad: el table
 al día; la decisión es semanal.
 
 **Pregunta principal.** ¿Cuáles son los k contratos (k = cupos de revisión del equipo, 10 por defecto) con mayor
-probabilidad de desviación entre los que llegaron a SECOP II en los últimos 7 días y aún no tienen adición ni
+probabilidad de desviación entre los que llegaron a SECOP II en los últimos N días (7 por defecto) y aún no tienen adición ni
 prórroga, y cuántas desviaciones más se esperan en ellos frente a escoger k al azar entre esos mismos contratos, para
 decidir a cuáles les hace seguimiento preventivo el equipo de control la próxima semana?
 
@@ -44,32 +48,42 @@ decidir a cuáles les hace seguimiento preventivo el equipo de control la próxi
 
 | | Tipo | Pregunta |
 |---|---|---|
-| P1 | Descriptiva | ¿Cuántos de los elegibles de los últimos 7 días tienen probabilidad alta, frente a los 7 días anteriores, y cuáles son los k primeros, para saber si los cupos alcanzan? |
+| P1 | Descriptiva | ¿Cuántos de los elegibles de los últimos N días tienen probabilidad alta, frente a los N días anteriores, y cuáles son los k primeros, para saber si los cupos alcanzan? |
 | P2 | Descriptiva | ¿Qué departamentos tienen una tasa observada mayor que la del país, y qué entidades tienen más desviaciones de las esperables por sus tipos de contrato, para repartir las auditorías en el territorio? |
 | P3 | Diagnóstica | En un contrato priorizado, ¿qué datos conocidos al firmar suben o bajan su probabilidad, y qué tasa de desviación tenían su entidad y su contratista antes de la firma, para decidir qué revisar primero en el expediente? |
 | P4 | Diagnóstica | ¿Qué condiciones conocidas al firmar se asocian a una tasa de desviación mayor o menor, frente a los contratos sin esa condición, para orientar la revisión y recomendar mejoras a quienes estructuran los procesos? |
-| P5 | Evaluativa | Con el mismo número de revisiones (el 10 % de mayor probabilidad), ¿cuántos contratos desviados encuentra la lista del modelo frente a escoger al azar o según el tipo de contrato, para decidir si se puede confiar en la lista? |
+| P5 | Evaluativa | Con el mismo número de revisiones (el 10 % de mayor probabilidad por defecto; de 1 % a 50 %), ¿cuántos contratos desviados encuentra la lista del modelo frente a escoger al azar o con una regla simple, para decidir si se puede confiar en la lista? |
 
 | | Métrica | Segmento | Periodo | Referencia | Acción |
 |---|---|---|---|---|---|
-| P1 | Número y % de elegibles con probabilidad alta | Elegibles (filtros de región, tipo y modalidad) | Últimos 7 días | Los 7 días anteriores; umbral del 50 % | Ver si los k cupos cubren a los de probabilidad alta |
+| P1 | Número y % de elegibles con probabilidad alta; probabilidad alta fuera de los cupos | Elegibles (filtros de región, departamento, tipo y modalidad) | Últimos N días | Los N días anteriores (medidos a su cierre); umbral del 50 % | Ver si los k cupos cubren a los de probabilidad alta |
 | P2 | Tasa observada; desviaciones de más = observadas − esperables por tipo | Departamentos con 30 o más terminados; entidades con 10 o más contratos | Firmados 2021–2026 ya terminados | El país con los mismos filtros; lo esperable por tipo de contrato | Qué territorio o entidad auditar |
 | P3 | Aporte de cada dato a la probabilidad, en puntos (SHAP); tasa previa de la entidad y del contratista | Un contrato | Día de su firma | Un contrato típico; lo habitual (tasa de 2025–2026 terminados) | Qué documento revisar primero |
-| P4 | Tasa de desviación con y sin la condición | 7 condiciones: consorcio o unión temporal, pago adelantado, recursos de regalías, Ley de Garantías, firma en noviembre–diciembre, un solo oferente y régimen especial | Firmados 2021–2022 ya terminados (68.687; no se miran años de prueba) | Los contratos sin la condición | Qué mirar y qué recomendar al estructurar procesos |
-| P5 | Desviados encontrados entre los revisados | El 10 % de mayor probabilidad | Prueba única con 2024 (43.748 terminados); segunda prueba con 2025–2026 | Al azar; regla según el tipo de contrato | Usar la lista o no |
+| P4 | Tasa de desviación con y sin la condición; % de contratos con la condición | 7 condiciones: consorcio o unión temporal, pago adelantado, recursos de regalías, Ley de Garantías, firma en noviembre–diciembre, un solo oferente y régimen especial (filtros de años, región, tipo y modalidad) | Firmados en los años elegidos ya terminados (por defecto 2021–2026; el hallazgo de abajo se mide en 2021–2022) | Los contratos sin la condición; todos los terminados | Qué mirar y qué recomendar al estructurar procesos |
+| P5 | Desviados encontrados entre los revisados (acierto) y desviados cubiertos | El x % de mayor probabilidad (1 % a 50 %, por defecto 10 %) | Prueba única con 2024 (43.748 terminados); segunda prueba con 2025–2026 | Al azar; regla del historial de la entidad (2024) o del tipo de contrato (2025–2026) | Usar la lista o no |
 
-**KPIs de la página Resumen** (todos de los últimos 7 días; el manual pide no mezclar periodos en la fila de KPIs):
+**KPIs de la página Priorización** (todos del mismo periodo, los últimos N días; el manual pide no mezclar periodos
+en la fila de KPIs). Cada uno trae su comparación (▲▼ con color) y su tendencia de 8 periodos:
 
 | KPI | Fórmula | Referencia | Mejor si |
 |---|---|---|---|
-| Contratos por revisar | Número de elegibles | Los 7 días anteriores (llegaron hace 8 a 14 días y siguen sin adición ni prórroga) | No aplica: mide la carga |
-| Con probabilidad alta | Elegibles con probabilidad de 50 % o más (número y %) | Los 7 días anteriores | Baja |
-| Desviaciones esperadas en los k cupos | Suma de las probabilidades de los k primeros | Al azar = k × probabilidad media de los elegibles (razón en «veces») | Sube |
+| Por revisar | Número de elegibles | Los N días anteriores, medidos al cierre de ese periodo (contratos que entonces seguían sin adición ni prórroga) | No aplica: mide la carga |
+| Probabilidad alta (≥ 50 %) | Elegibles con probabilidad de 50 % o más (número y %) | Los N días anteriores, igual medidos | Baja |
+| Desviaciones esperadas · k cupos | Suma de las probabilidades de los k primeros | Al azar = k × probabilidad media de los elegibles (razón en «veces») | Sube |
+| Probabilidad alta fuera de los cupos | Elegibles con probabilidad alta que no caben en los k cupos | El total con probabilidad alta | Baja (0 = los cupos alcanzan) |
 
-**Dónde se responde cada una:** pregunta principal y P1, P2, P4 y P5 en la página **Resumen** (cada gráfico lleva su
-respuesta escrita como título); P1 en detalle en **Bandeja de entrada**; P2 en detalle en **Territorios y
-entidades**; P3 en el **Expediente** (un clic en un contrato de P1); P5 en detalle en la vista técnica **Resultados
-en 2024 y 2025** e **Impacto**.
+**Dónde se responde cada una.** El tablero no escribe las respuestas: cada pregunta se responde mirando un gráfico
+elegido según el manual (título descriptivo, ejes, leyenda y color) y moviendo sus filtros. Las respuestas explícitas
+van en las diapositivas.
+
+| Pregunta | Página | Qué mira el auditor |
+|---|---|---|
+| Principal | **Priorización** | KPI de desviaciones esperadas frente al azar y curva «desviaciones esperadas según los cupos» (modelo frente al azar, con la marca en k). Cupos y días se escriben. |
+| P1 | **Priorización** | KPIs por revisar y probabilidad alta (▲▼ frente a los N días anteriores), barras de los k primeros con el umbral del 50 %, histograma de la probabilidad y barras por departamento (un clic filtra). |
+| P2 | **Territorios y entidades** | Barras divergentes de cada departamento frente al país (o mapa) y barras de entidades con más desviaciones que las esperables; un clic abre la ficha de la entidad. |
+| P3 | **Expediente** | Un clic en un contrato de P1: aporte de cada dato en puntos, historial de la entidad y del contratista, y simulador «probar otro escenario». |
+| P4 | **Condiciones al firmar** | Gráfico de pesas (tasa con y sin cada condición, línea de todos) y frecuencia de cada condición, con filtros de años, región, tipo y modalidad. |
+| P5 | **Confiabilidad de la lista** | Deslizador de capacidad (1 % a 50 %): acierto del modelo, una regla y el azar en 2024, desviados encontrados con esas revisiones, la segunda prueba (2025–2026) y los desviados cubiertos. Detalle técnico en la vista técnica (**Resultados en 2024 y 2025**, **Impacto**). |
 
 **Hallazgo que hay que decir (P4):** la propuesta daba como ejemplos de riesgo «un solo oferente» y «firmas al cierre
 de la vigencia». En los datos de entrenamiento ambas van con *menos* desviación (18,3 % frente a 20,5 % y 18,6 % frente

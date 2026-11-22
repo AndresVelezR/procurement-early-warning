@@ -33,16 +33,17 @@
    % real y el tope legal dicen más que una banda con cortes elegidos a mano (la columna `tamano` sigue en la API).
 10. **Acceso desde cualquier red:** HTTPS en el puerto 443 con contraseña (`https://<your-ip>.sslip.io`, usuario
    `auditor`). Precios y cifras en formato colombiano (punto de miles, coma decimal).
-11. **Tablero rediseñado por decisiones:** Resumen (KPIs y cuadrícula P1, P2, P4, P5 según el manual de tableros del
-   curso; ver `docs/formulacion.md`) y tres páginas para el auditor, en el orden en que decide: Bandeja
-   de entrada (k cupos: qué contratos reviso), Expediente (por qué quedó en la lista y qué pasó después: valor y plazo
-   al firmar frente a hoy, barra frente al tope legal y por qué del riesgo) y Territorios y entidades (mapa, entidades
-   y ficha de cada entidad). Cada fila abre el mismo expediente. Vista técnica oculta (interruptor «Evaluación del
-   modelo» en el engranaje o `?vista=tecnica`), nueve páginas: resultados en 2024 y 2025, evidencia del problema,
-   territorio y entidades, entrenamiento y prueba (línea de tiempo Entrenar / Ajustar / Probar / En uso, curvas de
-   aprendizaje y de validación, errores por segmento), modelo en uso, impacto, casos, costo-beneficio y datos y
-   arquitectura. Definiciones en la ayuda de cada cifra y encabezado y en «Cómo se calcula» (se abre solo si
-   se pide); títulos declarativos calculados con los datos; sin emojis.
+11. **Tablero rediseñado como herramienta del auditor:** cinco páginas en el orden en que decide, todas con filtros e
+   interacción (sin página estática de resumen): Priorización (cupos 1–200 y días 1–90 abiertos; cuatro KPIs con
+   comparación justa frente al periodo anterior medido a su cierre; curva de cupos, k primeros, histograma y
+   departamentos), Territorios y entidades (barras divergentes o mapa, entidades por encima de lo esperable y ficha de
+   cada entidad), Expediente (por qué quedó en la lista y qué pasó después, con simulador), Condiciones al firmar (con
+   y sin cada condición) y Confiabilidad de la lista (capacidad 1–50 %: modelo frente a una regla y al azar). Ver
+   `docs/formulacion.md`. Vista técnica oculta (interruptor «Evaluación del modelo» en el engranaje o
+   `?vista=tecnica`), nueve páginas: resultados en 2024 y 2025, evidencia del problema, territorio y entidades,
+   entrenamiento y prueba, modelo en uso, impacto, casos, costo-beneficio y datos y arquitectura. Definiciones en la
+   ayuda de cada cifra; títulos descriptivos (métrica, segmento y periodo) y ninguna respuesta escrita: la
+   interpretación sale del gráfico y va en la sustentación; sin emojis.
 
 ## Resultados
 
@@ -124,8 +125,8 @@ Es una **arquitectura Lambda**: capa por lotes para reentrenar con todo el histo
 | Tope legal en salarios mínimos, con excepciones por tipo y régimen | Bandas de tamaño en pesos (Leve–Muy alta) | La ley mide el 50 % en SMMLV: un contrato de 2025 adicionado en 2026 (SMMLV +23 %) puede sumar ≈ 61,5 % en pesos sin pasar el tope; medir en pesos marcaba excesos que no lo son. El 13 % de los contratos es de régimen especial (sin Ley 80) y la interventoría tiene excepción propia. Las bandas tenían cortes elegidos a mano; el % real y el tope legal no. |
 | Tres páginas del auditor (Bandeja, Expediente, Territorios y entidades) y un expediente único | Seis páginas (bandeja, consulta, priorizar, mapa, entidades, guía) | Las seis repetían la misma lista. Cada página responde ahora a una decisión distinta y toda fila abre la misma ficha (profundización), como pide el criterio de interactividad. |
 | Ayuda bajo demanda (encabezados, cifras, «Cómo se calcula») | Texto «De dónde sale» bajo cada cifra | El texto permanente competía con los datos. La trazabilidad sigue ahí, a un clic, y la guía de sustentación la documenta completa. |
-| Títulos declarativos calculados con los datos | Títulos en forma de pregunta o descriptivos | La rúbrica de visualización pide títulos que cuenten el hallazgo; se calculan para que nunca afirmen algo que los datos no muestran (si la correlación es baja, el título lo dice). |
-| Forma del gráfico según la pregunta | Barras para todo | Cuadrícula de 100 para «de cada 100 revisados», puntos para comparar métodos, pesas para antes/después, líneas para curvas, barra con meta para el tope legal, mapa para territorio, barra 100 % apilada para una parte de un todo (el manual del curso desaconseja tortas y donas: el ángulo se compara peor que la longitud), barras divergentes para desviación frente al país, pesas (con y sin) para condiciones al firmar. |
+| Títulos descriptivos y ninguna respuesta escrita en el tablero del auditor | Títulos declarativos con el hallazgo; preguntas como títulos | El tablero simula la herramienta real del auditor: él llega a la respuesta con el gráfico correcto, sus ejes, leyenda, color y filtros, y la cifra cambia con cada filtro (un título fijo con la respuesta dejaría de ser cierto al filtrar). Los hallazgos explícitos van en las diapositivas, como en el ejemplo del manual. La vista técnica conserva sus títulos calculados. |
+| Forma del gráfico según la pregunta | Barras para todo | Cuadrícula de 100 para «de cada 100 revisados», puntos para comparar métodos, pesas para antes/después, líneas para curvas, barra con meta para el tope legal, mapa para territorio, barra 100 % apilada para una parte de un todo (el manual del curso desaconseja tortas y donas: el ángulo se compara peor que la longitud), barras divergentes para desviación frente al país, pesas (con y sin) para condiciones al firmar, histograma para la distribución de la probabilidad, línea acumulada (modelo frente al azar) para elegir los cupos y líneas de acierto según la capacidad para la confiabilidad. |
 | Diagnóstico de sesgo y varianza (`modelo/diagnostico.py`) | Solo métricas de prueba | La rúbrica de aprendizaje automático pide curvas de aprendizaje o validación y errores por segmento; se calculan en el servidor con la misma partición y quedan en `/diagnostico`. |
 | Riesgo en pantalla entre 1 % y 99 % | Mostrar «100 %» | Una probabilidad de 0,996 redondeada a 100 % se lee como certeza. Solo cambia lo que se ve; el orden y los cálculos usan el valor exacto. |
 | Una sola cifra para «al azar» (la tasa del año) | Mostrar además el sorteo simulado | El sorteo daba 20,3 % y la tasa 21,2 %: dos números para lo mismo confundían. |

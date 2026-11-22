@@ -54,34 +54,36 @@ verificada en 31 de 35 variables; las 4 de historial se calculan distinto a prop
 
 ```bash
 ./infra/abrir_app.sh      # enciende, autoriza tu IP y abre tablero y API
-./infra/probar_app.sh     # 25 pruebas de humo (26 si el acceso HTTPS está activo)
+./infra/probar_app.sh     # 26 pruebas de humo (27 si el acceso HTTPS está activo)
 ./infra/apagar_app.sh     # apaga para no gastar créditos
 ```
 
 **Acceso desde cualquier red:** `https://<your-ip>.sslip.io` (usuario `auditor`). HTTPS con certificado automático
 (Let's Encrypt) y contraseña; la IP es fija (Elastic IP). La API y el puerto directo del tablero siguen solo para tu IP.
 
-**Dos vistas en el tablero:** la del auditor, que entra por **Resumen** y sigue con tres pestañas en el orden en que
-decide. El logo lleva al Resumen.
-- **Resumen:** responde en una pantalla la pregunta de negocio principal y sus preguntas P1, P2, P4 y P5
-  ([docs/formulacion.md](docs/formulacion.md#preguntas-de-negocio-que-responde-el-tablero)). Arriba, cupos y filtros;
-  luego tres KPIs del mismo periodo (últimos 7 días) con su comparación (▲▼) y su tendencia; debajo, una cuadrícula de
-  cuatro gráficos cuyo título es la respuesta: P1 barras ordenadas de los k primeros con el umbral de probabilidad alta
-  (un clic abre el expediente, P3), P2 barras divergentes de departamentos frente al país, P4 condiciones al firmar
-  (con y sin cada una) y P5 desviados encontrados por el modelo, una regla y el azar con las mismas revisiones de 2024.
-- **Bandeja de entrada:** cupos y filtros arriba; los mismos tres KPIs del Resumen. Debajo, la tabla (7 filas con
-  desplazamiento, ID del contrato, fila elegida resaltada) y, a su lado, la distribución de todos los elegibles por
-  nivel (barra 100 % apilada, con porcentajes que suman 100) se dividen 65/35 con un separador arrastrable; se puede
-  ocultar el gráfico, ampliar la tabla y ver todas las columnas. La ficha del contrato elegido (probabilidad, fecha de cálculo, motivo principal,
-  resultado observado y «Abrir expediente») va debajo, a todo el ancho. Cupos, filtros, interruptores y fila elegida
-  se conservan al volver.
-- **Expediente:** separa la predicción al firmar (en turquesa: probabilidad, por qué y el historial de la entidad y del
-  contratista) del resultado observado después (en tinta: valor y plazo en SECOP II). Desde ahí se abre el historial
-  del contratista.
-- **Territorios y entidades:** desviación observada por departamento (con el hallazgo anotado en el mapa) y entidades
-  frente a lo esperable para sus tipos de contrato. La ficha de cada entidad compara su tasa con lo esperable, el país
-  y la predicción para sus contratos en ejecución (puntos), muestra el estado de sus contratos (barra 100 % apilada) y su
-  evolución por año (líneas, solo con historial suficiente), y lleva a cada expediente.
+**Dos vistas en el tablero:** la del auditor, con cinco páginas en el orden en que decide, y la técnica. El tablero
+no escribe respuestas ni interpretaciones: las preguntas de negocio
+([docs/formulacion.md](docs/formulacion.md#preguntas-de-negocio-que-responde-el-tablero)) se responden con los gráficos
+(tipo según el manual, títulos descriptivos, ejes, leyendas y color) y sus filtros; las respuestas explícitas van en
+la sustentación. El logo lleva a Priorización.
+- **Priorización** (pregunta principal y P1): cupos (1 a 200) y días (1 a 90) se escriben; filtros de región,
+  departamento, tipo y modalidad. Cuatro KPIs del mismo periodo con comparación ▲▼ frente al periodo anterior (medido
+  a su cierre) y tendencia: por revisar, probabilidad alta, desviaciones esperadas en los cupos frente al azar y
+  probabilidad alta fuera de los cupos. Debajo, una cuadrícula de cuatro gráficos: curva de desviaciones esperadas
+  según los cupos (modelo frente al azar), barras de los k primeros con el umbral del 50 % (o tabla; un clic abre el
+  expediente), histograma de la probabilidad por nivel y barras por departamento (un clic filtra).
+- **Territorios y entidades** (P2): barras divergentes de cada departamento frente al país (o mapa; un clic filtra) y
+  barras de las entidades con más desviaciones que las esperables por sus tipos de contrato (o tabla). La ficha de la
+  entidad compara su tasa con sus referencias, muestra el estado de sus contratos, su evolución por año y sus
+  contratos en el tiempo, y lleva a cada expediente.
+- **Expediente** (P3): separa la predicción al firmar (en turquesa: probabilidad, aporte de cada dato en puntos e
+  historial de la entidad y del contratista) del resultado observado después (en tinta: valor y plazo en SECOP II).
+  Incluye un simulador para probar otro escenario y el historial del contratista.
+- **Condiciones al firmar** (P4): tasa de desviación con y sin cada una de 7 condiciones (gráfico de pesas, con la
+  línea de todos) y qué tan frecuente es cada una, con filtros de años, región, tipo y modalidad.
+- **Confiabilidad de la lista** (P5): un deslizador de capacidad (1 % a 50 % de los contratos del año) recalcula los
+  desviados que encuentra el modelo frente a una regla y al azar en la prueba de 2024, el acierto en la segunda
+  prueba (2025–2026) y los desviados cubiertos.
 
 La vista técnica (nueve páginas: resultados en 2024 y 2025 frente a una regla y al azar, evidencia del problema,
 territorio y entidades, entrenamiento y prueba, modelo en uso, impacto, casos, costo-beneficio, datos y arquitectura)
