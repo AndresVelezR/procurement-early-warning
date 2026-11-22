@@ -134,6 +134,32 @@ def bandeja_niveles():
            f"valor hoy en {con_hoy:,}; plazo en {con_plazo:,}".replace(",", ".")
 
 
+def priorizacion():
+    """Priorización del auditor: la distribución, los periodos y las condiciones cuadran con la bandeja, y los días
+    abiertos tienen tope (1 a 90)."""
+    r = get(f"{API}/bandeja?dias=7&estado=alerta&limite=1")["resumen"]
+    d = get(f"{API}/distribucion?dias=7")
+    riesgos = d["riesgos"]
+    assert len(riesgos) == r["firmados"] and riesgos == sorted(riesgos, reverse=True), "curva distinta a la bandeja"
+    assert sum(g["por_revisar"] for g in d["por_departamento"]) == len(riesgos), "los departamentos no suman el total"
+    assert sum(1 for x in riesgos if x >= 0.5) == r["riesgo_alto"], "probabilidad alta distinta a la bandeja"
+    p = get(f"{API}/periodos?dias=7&n=8")
+    assert len(p) == 8 and p[0]["por_revisar"] == r["firmados"] and p[0]["alta"] == r["riesgo_alto"], \
+        "el periodo actual no cuadra con la bandeja"
+    assert abs(p[0]["esperadas"] - sum(riesgos)) < 0.05 * max(1, sum(riesgos)), "esperadas no cuadran"
+    try:
+        get(f"{API}/distribucion?dias=91")
+        raise AssertionError("acepta más de 90 días")
+    except urllib.error.HTTPError as e:
+        assert e.code == 422
+    c = get(f"{API}/condiciones")
+    assert len(c["condiciones"]) == 7, f"{len(c['condiciones'])} condiciones (deben ser 7)"
+    assert all(x["con_n"] + x["sin_n"] >= 0.95 * c["terminados"] for x in c["condiciones"]), "condiciones sin dato"
+    mayor = max(c["condiciones"], key=lambda x: (x["con_tasa"] or 0) - (x["sin_tasa"] or 0))
+    return (f"{r['firmados']:,} por revisar en 7 días (= bandeja), periodo anterior {p[1]['por_revisar']:,}; "
+            f"7 condiciones sobre {c['terminados']:,} terminados, mayor diferencia: {mayor['condicion']}").replace(",", ".")
+
+
 def proveedor():
     c = get(f"{API}/ranking?anio=2024&limite=1")[0]
     d = get(f"{API}/contratos/{c['id_contrato']}")["contrato"]
@@ -303,6 +329,7 @@ prueba("Contrato inexistente", no_existe)
 prueba("Bandeja de los últimos 7 días (y filtro de alertas)", bandeja)
 prueba("Una sola definición de alerta abierta y totales completos", definiciones)
 prueba("Bandeja: niveles que suman el total, esperadas frente al azar y valor hoy", bandeja_niveles)
+prueba("Priorización: curva, periodos y condiciones cuadran con la bandeja; días con tope", priorizacion)
 prueba("Perfil del contratista (seudonimizado)", proveedor)
 prueba("Seguimiento diario de desviaciones", seguimiento)
 prueba("Modelo operativo validado en 2025-2026", operativo)
