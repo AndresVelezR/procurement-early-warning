@@ -10,8 +10,8 @@ CUENTA="$(aws sts get-caller-identity --profile "$PERFIL" --query Account --outp
 BUCKET="senal-temprana-${CUENTA}"      # los nombres de bucket son únicos en TODO AWS; el número de cuenta lo garantiza
 
 # Guarda de seguridad: solo seguimos si estamos en Do the Thing.
-if [ "$CUENTA" != "<AWS_ACCOUNT_ID>" ]; then
-  echo "Cuenta equivocada: $CUENTA. Debe ser <AWS_ACCOUNT_ID> (Do the Thing)." >&2
+if [ "$CUENTA" != "${AWS_ACCOUNT_ID:?export AWS_ACCOUNT_ID first}" ]; then
+  echo "Cuenta equivocada: $CUENTA. Debe ser ${AWS_ACCOUNT_ID} (Do the Thing)." >&2
   exit 1
 fi
 

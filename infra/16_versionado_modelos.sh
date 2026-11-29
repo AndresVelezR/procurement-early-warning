@@ -7,7 +7,7 @@
 set -euo pipefail
 export AWS_PROFILE=senal AWS_REGION=us-east-2
 CUENTA="$(aws sts get-caller-identity --query Account --output text)"
-[ "$CUENTA" = "<AWS_ACCOUNT_ID>" ] || { echo "Cuenta equivocada: $CUENTA" >&2; exit 1; }
+[ "$CUENTA" = "${AWS_ACCOUNT_ID:?export AWS_ACCOUNT_ID first}" ] || { echo "Cuenta equivocada: $CUENTA" >&2; exit 1; }
 BUCKET="senal-temprana-${CUENTA}"
 
 aws s3api put-bucket-versioning --bucket "$BUCKET" --versioning-configuration Status=Enabled

@@ -26,7 +26,7 @@ for i in $(seq 1 60); do
   curl -fs --max-time 5 "http://${IP}:8000/salud" > /dev/null && curl -fs --max-time 5 "http://${IP}:8501/_stcore/health" > /dev/null && break
   sleep 5
 done
-curl -fs --max-time 5 "http://${IP}:8000/salud" || { echo "La app no respondió. Revisa s3://senal-temprana-<AWS_ACCOUNT_ID>/logs/app/"; exit 1; }
+curl -fs --max-time 5 "http://${IP}:8000/salud" || { echo "La app no respondió. Revisa s3://senal-temprana-${AWS_ACCOUNT_ID}/logs/app/"; exit 1; }
 echo
 echo "4/4 Listo."
 echo "   Tablero:           http://${IP}:8501"

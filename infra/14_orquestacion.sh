@@ -22,7 +22,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export AWS_PROFILE=senal AWS_REGION=us-east-2
 CUENTA="$(aws sts get-caller-identity --query Account --output text)"
-[ "$CUENTA" = "<AWS_ACCOUNT_ID>" ] || { echo "Cuenta equivocada: $CUENTA" >&2; exit 1; }
+[ "$CUENTA" = "${AWS_ACCOUNT_ID:?export AWS_ACCOUNT_ID first}" ] || { echo "Cuenta equivocada: $CUENTA" >&2; exit 1; }
 BUCKET="senal-temprana-${CUENTA}"
 NOMBRE="senal-pipeline-lotes"
 ROL="senal-sfn-pipeline"

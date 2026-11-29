@@ -9,7 +9,7 @@
 set -euo pipefail
 export AWS_PROFILE=senal AWS_REGION=us-east-2
 CUENTA="$(aws sts get-caller-identity --query Account --output text)"
-[ "$CUENTA" = "<AWS_ACCOUNT_ID>" ] || { echo "Cuenta equivocada: $CUENTA" >&2; exit 1; }
+[ "$CUENTA" = "${AWS_ACCOUNT_ID:?export AWS_ACCOUNT_ID first}" ] || { echo "Cuenta equivocada: $CUENTA" >&2; exit 1; }
 ID="$(aws ec2 describe-instances --filters Name=tag:Name,Values=senal-app Name=instance-state-name,Values=pending,running,stopping,stopped \
       --query 'Reservations[0].Instances[0].InstanceId' --output text)"
 [ "$ID" != "None" ] || { echo "No existe el servidor senal-app." >&2; exit 1; }
